@@ -4871,8 +4871,20 @@ window.addEventListener('drop', async (e) => {
   }
 });
 
+// Keys a focused range slider handles itself; the global shortcuts must not
+// act on them too.
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
+// Text fields and other controls swallow shortcuts. The seek bar and volume
+// slider keep focus after a click, so they only keep their own keys.
+function shortcutsBlockedFor(target, key) {
+  if (!target.matches('input, select, textarea')) return false;
+  if (target === el.seek || target === el.volume) return SLIDER_KEYS.has(key);
+  return true;
+}
+
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input, select, textarea')) return;
+  if (shortcutsBlockedFor(e.target, e.key)) return;
   switch (e.key) {
     case ' ':        e.preventDefault(); el.playBtn.click(); break;
     case 'ArrowLeft':  seekTo(globalTime() - (e.shiftKey ? 300 : state.skipAmount)); break;
