@@ -1,767 +1,305 @@
-# Midnight Athenaeum
+<p align="center">
+  <img src="assets/logo.png" alt="Midnight Athenaeum" width="560">
+</p>
 
-![Midnight Athenaeum](assets/logo.png)
+<p align="center">
+  An audiobook player for Windows that plays your own files and remembers where you left off.
+</p>
 
-A desktop audiobook player for Windows, built with Electron. Plays local files with
-real chapter navigation, per-book resume, per-book playback speed, bookmarks,
-skip-silence, volume normalization, and a sleep timer. A **Continue listening**
-shelf, library filters, and **series grouping** keep the book you're on one click
-away, even in a library of thousands. Light and dark themes, following the system
-by default.
+<p align="center">
+  <a href="https://github.com/cubezombies/MidnightAthenaeum/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/cubezombies/MidnightAthenaeum?label=release&color=7c5cff"></a>
+  <a href="https://github.com/cubezombies/MidnightAthenaeum/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/cubezombies/MidnightAthenaeum/total?color=7c5cff"></a>
+  <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-0078d4">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/cubezombies/MidnightAthenaeum?color=555"></a>
+</p>
 
-![Library view, with a Continue listening shelf, filters, and series grouping](assets/screenshot-library.png)
+<p align="center">
+  <a href="https://github.com/cubezombies/MidnightAthenaeum/releases/latest"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <code>winget install cubezombies.MidnightAthenaeum</code>
+</p>
 
-*(Shown with a synthetic demo library, not real book covers — a virtualized
-grid renders only what's on screen, so this scales cleanly to thousands of
-books; see [Performance & architecture optimizations](docs/ROADMAP.md) for
-details.)*
+![The library in the dark theme, with the Continue listening shelf above the full grid](assets/screenshots/library-dark.png)
 
-## Icons
+Point Midnight Athenaeum at the folders where your audiobooks live and it builds a library from them: single `.m4b` files, folders of `.mp3` tracks, multi-disc sets, all of it. It reads the real chapters, keeps your place and speed for every book, and stays quick with a library of several thousand books. Everything runs on your PC. There are no accounts, no telemetry, and nothing goes online unless you ask it to.
 
-The app icon is generated from `assets/logo.png` — the emblem is cropped out
-(dropping the wordmark) and written as `assets/icon.png` plus a multi-size
-`build/icon.ico` used for the window and taskbar. Regenerate with `npm run icons`
-(tweak the `CROP` constants in `scripts/make-icons.cjs` if the framing shifts).
+| | |
+|---|---|
+| ![A book's page: Resume button, progress, bookmarks and the chapter list](assets/screenshots/book-view.png) | ![The library in the light theme](assets/screenshots/library-light.png) |
 
-Planned features, differentiators, and performance work are tracked in
-[docs/ROADMAP.md](docs/ROADMAP.md). Released versions and what changed in each
-are tracked in [CHANGELOG.md](CHANGELOG.md).
+<sub>Screenshots use a made-up demo library (`scripts/seed-demo-library.cjs`), not real book covers.</sub>
 
-## Running it
+## What it does
 
-Running from source needs:
+**Listening**
+- Real chapter navigation, read straight from the file. Long chapter lists (some books have 200+) have a search box, and typing a number jumps to that chapter.
+- Every book keeps its own position and playback speed. Coming back after a break rewinds a few seconds, more the longer you were away.
+- Books split across many files play as one continuous timeline, with no gap between tracks.
+- A seek bar that shows the book's loudness waveform, with ticks at each chapter.
+- **Skip silence** speeds through long pauses without clipping a narrator's breath.
+- **Volume normalization** (on by default) evens out books ripped at different levels.
+- **Voice Boost**, an EQ that keeps deep voices clear at 2.5× and faster.
+- A **sleep timer**: a set time, end of chapter, or end of book, with a gentle fade and a 30-second rewind when you come back.
+- **Bookmarks** with notes, plus an automatic "Last stop" marker. Any bookmark can become a short MP3 clip or a square quote card for sharing.
 
-- **Node.js 22.12 or newer** (Electron 43's minimum; `package.json` enforces it).
-- **Visual Studio 2022 or newer with the "Desktop development with C++"
-  workload** (the free Build Tools edition is enough), including its
-  **Visual Studio Installer**. The library database module
-  (`@vscode/sqlite3`) is compiled on install, and `node-gyp` finds Visual
-  Studio through the Installer's `vswhere.exe` — a Visual Studio folder whose
-  Installer has gone missing fails with *"Could not find any Visual Studio
-  installation to use"* even though the compiler is there. Repair or
-  reinstall the Visual Studio Installer to fix that.
+**Your library**
+- A **Continue listening** shelf, filters (In progress, Finished, Not started, Has ebook, Full cast), a genre filter, sorting and search.
+- **Group series** folds a series into one tile, so 15 Spellmonger books take up one spot instead of fifteen.
+- A **NEW** badge on books added since you last opened the app.
+- **Find duplicates** tells real copies apart from different recordings of the same title, and only offers to remove real copies.
+- **Reorganize by author** moves books on disk into `Author/Title` folders, after you've seen the full plan, and can undo the whole thing.
+- Books whose files can't be read are flagged rather than shown as "Unknown author", and can be retried.
 
-```powershell
-npm install
-npm start
-```
+**Extras**
+- **Transcription** with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), fully offline. Search a book for a phrase and jump to it, or turn on live captions.
+- **Read along**: pair an EPUB with the audiobook and follow the matching chapter's text in a side panel.
+- **Look up details online** fixes bad tags with titles, descriptions and covers from Open Library. It's opt-in.
+- **Audible `.aax` files** can be decrypted to `.m4b` with your own activation bytes.
+- **Listening stats**: time listened, books finished, day streak, top authors and narrators, and a 12-week chart.
+- **Windows integration**: the media flyout and lock screen show what's playing, media keys work, the taskbar button gets play and chapter controls, and its jump list shows recent books.
+- Discord Rich Presence (off by default), and light and dark themes that follow Windows until you pick one.
 
-> **Note:** if your shell has `ELECTRON_RUN_AS_NODE=1` set (VS Code's integrated
-> terminal does this), `electron` runs as plain Node and no window appears.
-> Clear it first: `$env:ELECTRON_RUN_AS_NODE=$null`.
+## Install
 
-On first launch, open the **Library** menu in the top bar to add your audiobook
-directory. The same panel lists every folder currently in your library — each
-with a live book count — and lets you remove one, which drops its books from
-Midnight Athenaeum without touching anything on disk. Removing a folder that holds
-thousands of books asks for confirmation first, since there's no undo.
-
-You can also just **drag a folder onto the window** — it shows a drop-zone
-overlay while you're dragging and adds the folder the same way "Folders → Add
-folder" would. Dropping something that isn't a folder (e.g. an individual file)
-is rejected with a toast rather than silently doing nothing.
-
-For a single book rather than a whole folder, the book detail view's **⋯** menu
-and right-click on any library card offer two narrower actions: **Remove from
-library** (drops it from Midnight Athenaeum, files untouched) and **Delete book
-(files too)** (also sends its files to the Recycle Bin — never a permanent
-delete). Either way, that book's progress, bookmarks, normalization,
-online-metadata override, ebook pairing, and transcript are cleared out too, so
-nothing orphaned is left behind; deleting also removes the book's folder itself
-if that leaves it completely empty (and only then — a folder shared with other
-books, including one with other books in its subfolders, is never touched).
-
-## Installer
-
-The easiest way to install Midnight Athenaeum is to grab the prebuilt installer from
-[**Releases**](https://github.com/cubezombies/MidnightAthenaeum/releases/latest) —
-download `MidnightAthenaeum-Setup-<version>.exe` and run it. No admin rights needed.
-
-It's also in the Windows Package Manager:
+Download `MidnightAthenaeum-Setup-<version>.exe` from the [latest release](https://github.com/cubezombies/MidnightAthenaeum/releases/latest) and run it, or use winget:
 
 ```powershell
 winget install cubezombies.MidnightAthenaeum
+winget upgrade cubezombies.MidnightAthenaeum   # later on
 ```
 
-(`winget upgrade cubezombies.MidnightAthenaeum` later on.) New versions reach
-winget after Microsoft reviews each submission, so it can trail the Releases
-page by a day or two; the in-app **Check for Updates** always sees the newest
-release directly.
+It installs for your user only, so no admin rights are needed. The default folder is `%LOCALAPPDATA%\Programs\Midnight Athenaeum`, and the installer lets you pick another. You get Start menu and desktop shortcuts and an entry in *Settings → Apps*. Uninstalling removes the program but leaves your library, progress and bookmarks alone, so a reinstall picks up where you were.
 
-It's a per-user NSIS installer — the standard default install location
-(`%LOCALAPPDATA%\Programs\Midnight Athenaeum`), no admin rights needed. It adds Start
-Menu and Desktop shortcuts and registers an entry in *Settings → Apps* with
-its own uninstaller (`Uninstall Midnight Athenaeum.exe`, also reachable from Apps). The
-"Choose Install Location" page lets you pick a different folder if you'd
-rather — e.g. this developer's own machine installs everything to `D:`, a
-personal convention with no bearing on where it installs for anyone else.
-Uninstalling removes the installed program files and shortcuts only — it
-never touches the data folder described below, so your library, progress, and
-bookmarks survive an uninstall/reinstall.
+The installer isn't code-signed, so the first time you run it Windows SmartScreen shows an "unrecognized publisher" warning. Click **More info → Run anyway**. See [Is it safe?](#is-it-safe) below.
 
-The installer is unsigned (no code-signing certificate), so Windows SmartScreen
-will show an "unrecognized publisher" warning on first run — click **More
-info → Run anyway**.
+**Updates** never happen on their own. Use **Settings ⚙ → Check for updates…** (or **Help → Check for Updates…**). If there's a new version, you'll see what changed, it downloads in the background, and **Restart & Install** applies it (or it installs the next time you quit). A dot on the gear means an update is ready. winget gets new versions a day or two after the release page, once Microsoft reviews them.
 
-*Tested:* a full cycle using the actual downloaded release asset (not just a
-local build) — downloaded `MidnightAthenaeum-Setup-<version>.exe` from the published
-Release, verified its SHA-256 against the digest GitHub recorded for it,
-installed it silently to the default `%LOCALAPPDATA%\Programs\Midnight Athenaeum`
-location, confirmed the installed app loads the real library over IPC exactly
-like the dev build, then uninstalled and confirmed the install directory,
-shortcuts, and registry entry were gone while the data folder was untouched.
+## Getting started
 
-### Is this safe to install?
+1. Open the **Library ▾** menu in the top bar and choose **Add folder**, or drag a folder onto the window.
+2. The first scan reads tags and lengths so you can start listening quickly. Covers and chapters fill in afterwards in the background, starting with whichever book you open.
+3. Pick a book and press **Resume** (or **Play**).
 
-The SmartScreen warning is purely about the missing code-signing certificate
-(one costs money on an ongoing basis; this is a free hobby project) — it's not
-a signal that anything was found wrong with the installer, and there's no
-Microsoft/AV review behind it either way. Judge it on what you can actually
-check instead:
+The same Library menu lists your folders with a book count for each. Removing a folder only takes its books out of the app; nothing on disk changes. Removing one with thousands of books asks first, since there's no undo. For a single book, the **⋯** menu on its page (or right-clicking its cover) has **Remove from library**, which leaves the files alone, and **Delete book (files too)…**, which sends them to the Recycle Bin (and removes the book's folder too, but only if that leaves it empty). Either way the book's progress, bookmarks and other saved data go with it.
 
-- **The source is all here.** All of the app's own code is in this repo —
-  nothing closed-source, no separate "pro" build. `src/main/` is the entire
-  main-process/IPC surface; there's no app code path that isn't in this tree.
-  The installer also carries prebuilt open-source components (Electron,
-  FFmpeg, whisper.cpp, SQLite) pulled in from their own projects by the
-  public build below — see
-  [Third-party software and licenses](#third-party-software-and-licenses).
-- **The installer is built in public, not on anyone's laptop.** Every release
-  is produced by [`.github/workflows/release.yml`](.github/workflows/release.yml),
-  a GitHub Actions job that checks out this exact tagged commit on a clean
-  `windows-latest` runner and runs `npm ci` + `electron-builder` — you can
-  open any release's **Actions** run and read the full build log. The only
-  credential involved is GitHub's own auto-generated, repo-scoped token, used
-  solely to attach the built files to the release; nothing else is injected
-  into the build.
-- **You can verify the file you downloaded matches what GitHub built**, rather
-  than trusting the download unverified — this checks it against the SHA-256
-  digest GitHub itself recorded for that exact asset when it was uploaded
-  (from the same folder as the downloaded installer):
+### Keyboard shortcuts
+
+| Key | What it does |
+| --- | --- |
+| `Space` | Play / pause |
+| `←` / `→` | Back / forward by the skip amount (30 s unless you change it in **Settings ⚙ → Skip amount**: 10, 15, 30, 45 or 60 s) |
+| `Shift` + `←` / `→` | Back / forward 5 minutes |
+| `B` | Bookmark this spot |
+| `S` | Skip silence on/off |
+| `N` | Volume normalization on/off |
+| `V` | Voice Boost on/off |
+| `T` | Sleep timer |
+| `Esc` | Close whatever is open, otherwise go back to the library |
+
+Shortcuts pause while a text box or other control has focus, including the seek bar after you click it. Click elsewhere or press `Tab` to get them back.
+
+## Is it safe?
+
+The SmartScreen warning only means there's no paid code-signing certificate (this is a free hobby project). Here's what you can check for yourself instead:
+
+- **All of the app's code is in this repo.** There is no closed-source part and no separate paid build. The installer also bundles open-source pieces (Electron, FFmpeg, whisper.cpp, SQLite) listed under [Third-party software](#third-party-software-and-licenses).
+- **Releases are built by GitHub, not on someone's laptop.** [`release.yml`](.github/workflows/release.yml) checks out the tagged commit on a clean `windows-latest` runner and builds the installer there. Every release's build log is public under **Actions**.
+- **You can confirm your download is the file GitHub built.** Run this in the folder you downloaded to; it should print `True`:
   ```powershell
-  $version = "<version>"   # e.g. "0.12.0"
+  $version = "<version>"   # e.g. "0.24.1"
   $asset = "MidnightAthenaeum-Setup-$version.exe"
   $expected = (Invoke-RestMethod "https://api.github.com/repos/cubezombies/MidnightAthenaeum/releases/tags/v$version").assets |
     Where-Object name -eq $asset | Select-Object -ExpandProperty digest
   $actual = "sha256:" + (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
   $actual -eq $expected
   ```
-  should print `True`. Electron's own auto-updater does an equivalent check
-  (SHA-512 this time, from the release's `latest.yml`) automatically on every
-  in-app update — a corrupted or tampered download is rejected before it's
-  ever installed.
-- **No telemetry, no analytics, no background network calls.** The only
-  things that ever touch the network, and only when you explicitly trigger
-  them: **Check for Updates** (manual only, see below), the opt-in
-  [online metadata lookup](#online-metadata-lookup) (asks first, shows what
-  it sends), and opt-in Discord Rich Presence. Everything else — scanning,
-  playback, transcription — is entirely local; see
-  [Transcription & transcript search](#transcription--transcript-search) for
-  the offline-transcription specifics. `ab-media://`, the protocol audio and
-  covers are served over, validates every request against your actual
-  library folders rather than disabling Electron's `webSecurity` — it can't
-  be used to read files outside them (see [Layout](#layout)).
-- Standard GitHub repo protections are also on: secret scanning + push
-  protection, and a ruleset blocking force-pushes/deletion on `main`, so the
-  published history can't be silently rewritten.
+  The in-app updater does the same kind of check (SHA-512, from `latest.yml`) on every update and refuses a file that doesn't match.
+- **It only goes online when you ask.** That means Check for updates, Look up details online (which asks first and shows what it sends), and Discord presence if you turn it on. Scanning, playback and transcription are entirely local. Audio is served to the player through a custom `ab-media://` protocol that only reads from your library folders.
+- The repo has secret scanning and push protection on, and `main` can't be force-pushed or deleted.
 
-If you'd still rather not run an unsigned `.exe`, `npm start` from source (see
-[Running it](#running-it)) skips the installer/SmartScreen question entirely
-— you're running the exact same code either way.
+If you'd still rather not run an unsigned installer, [run it from source](#building-from-source). It's the same code.
 
-### Checking for updates
+## Your data
 
-**Help → Check for Updates…** (or **Settings ⚙ → Check for updates…** in the
-top bar; a dot on the gear means an update is waiting) checks GitHub
-Releases for a newer version. It's entirely manual — nothing is checked
-automatically on launch or in the background. If a newer version exists it
-shows what changed (pulled from that release's [CHANGELOG.md](CHANGELOG.md)
-section) and downloads it in the background; once the download finishes,
-**Restart & Install** quits and runs the new installer over the current one
-(or **Later**, and it installs automatically the next time you quit normally).
-A small dot on the ⬇ button marks a downloaded-and-ready update even if you
-dismissed the dialog. Update checks only work in an installed build — the dev
-copy (`npm start`) shows a message explaining that rather than erroring.
-
-### Building it yourself
-
-```powershell
-npm install
-npm run dist
-```
-
-produces `dist\MidnightAthenaeum-Setup-<version>.exe` the same way the Release build
-does (same prerequisites as [Running it](#running-it)). `npm run pack` builds
-an unpacked `dist\win-unpacked\` folder instead, for a quick smoke test
-without going through the installer; `node scripts/test-unpack.cjs` builds
-that folder and launches the packaged app against the demo library as a
-regression check.
-
-### Cutting a release
-
-1. Add a `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](CHANGELOG.md)
-   (move the `[Unreleased]` items into it) describing what changed — this is
-   what both the GitHub Release page and the in-app update dialog show.
-2. Bump `version` in `package.json` to match.
-3. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
-
-Pushing the tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
-which builds the installer on `windows-latest`, publishes it to a GitHub
-Release via electron-builder's GitHub provider, and sets the release's notes
-from the CHANGELOG.md section for that version (failing the build if that
-section is missing, so a release can't accidentally ship without notes). The
-workflow can also be re-run manually (`workflow_dispatch`) against an
-existing tag if a run needs retrying.
-
-## How a library is interpreted
-
-Real libraries mix two conventions, so the scanner splits on file type:
-
-| Layout | Treated as |
-| --- | --- |
-| One `.m4b` / `.m4a` file | One book; chapters read from inside the file |
-| A folder of `.mp3` tracks | One book; each track becomes a chapter |
-| `Disc 1/`, `Disc 2/` subfolders | Merged into a single book |
-| GraphicAudio-style `Title (1 of 2)`, `Title (2 of 2)` sibling folders | Merged into a single book |
-
-A folder is only merged as discs when it has several audio subfolders *and* at
-least one is disc-named — so a series folder holding separate books per subfolder
-stays separate. The same idea applies to full-cast/dramatized productions split
-across sibling folders (recognized from the `GraphicAudio` folder convention or
-a `[Dramatized Adaptation]`/"full cast" marker): they're merged into one book
-instead of showing up as two duplicate-titled entries, and marked with a badge
-on the card and in the book view, where the "Narrated by" label becomes "Cast:"
-since the source tag is typically a studio credit rather than a single narrator.
-A **Full cast** library filter tab narrows the grid to just these.
-
-Multi-track books play as one continuous timeline: the seek bar, chapter list and
-saved position are all in whole-book seconds, and playback rolls over file
-boundaries on its own — gaplessly, via a hidden second `<audio>` element that
-preloads the next track ahead of the boundary, so there's no stall crossing from
-one file to the next.
-
-## Chapters
-
-Chapters come from a hand-written MP4 parser (`src/main/mp4-chapters.js`) rather
-than from `music-metadata`.
-
-`music-metadata`'s `includeChapters` option does not surface **QuickTime text
-chapter tracks** — a second `trak` with handler `text`, linked from the audio
-track by a `tref`/`chap` reference — which is how essentially every `.m4b` in the
-wild stores chapters. On a real library it returned zero chapters for every file.
-The parser here reads that track directly (with a fallback to Nero `chpl` atoms),
-which is both more robust and roughly 50× faster, since it does targeted reads
-instead of decoding the whole file. It also recovers chapters from files
-`music-metadata` refuses to parse at all — and, for those same files, the
-title, author, narrator and cover too (`readMp4Tags`), since a file whose
-tail is slightly truncated usually still has all of that intact near the
-start.
-
-**`.cue` fallback.** When a single-file book has no embedded chapters (a lone
-`.mp3`, or an `.m4b` that omits them) but ships a sibling `.cue` sheet, the
-chapter titles and offsets are read from that instead (`src/main/cue.js`). This
-is a *fallback only* — real embedded chapters are never overridden. On the test
-library it gave real chapters to ~47 otherwise-unnavigable books (some 80–180
-chapters long).
-
-**Per-chapter artwork.** A small number of enhanced audiobooks (mostly podcasts
-and a handful of productions) embed a unique image for each chapter, using
-Apple's chapter-artwork convention. When present, it's cached and shown as a
-thumbnail in the chapter list, and the mini-player and Windows media flyout
-switch to the current chapter's art while it's playing, falling back to the
-book cover otherwise. Books without this — the vast majority — are unaffected.
-
-**Searching a chapter list.** Some books have a lot of chapters — *Wind and
-Truth* has 212 — so the book view has a search box above the list. It filters by
-title text or by chapter number (typing `150` jumps straight to chapter 150
-without scrolling), updating as you type. `Esc` clears the search first, then
-un-focuses the box on a second press, rather than leaving the book view.
-
-## Where data lives
-
-A fresh install starts completely empty — no bundled or sample library data
-— and everything you add lives under the standard per-user app-data folder,
-`%APPDATA%\Midnight Athenaeum\` (`C:\Users\<you>\AppData\Roaming\Midnight Athenaeum\`).
-Paths are set in `src/main/paths.js` and can be redirected with the
-`MIDNIGHT_ATHENAEUM_DATA_ROOT` environment variable (this developer's own machine
-points it at a `D:` drive; that's a personal preference, not something the
-installer assumes for anyone else).
+A fresh install starts empty. Everything you add lives in `%APPDATA%\Midnight Athenaeum\`. You can move it with **File → Change library location…** (and move it back with **Reset library location to default**), or point the `MIDNIGHT_ATHENAEUM_DATA_ROOT` environment variable somewhere else. **File → Open data folder** takes you there.
 
 ```
 %APPDATA%\Midnight Athenaeum\
-  userData\               Electron/Chromium profile and caches
-  covers\                 extracted cover art
-  covers-online\          covers fetched via the online metadata lookup
-  waveforms\              per-book seek-bar waveforms (tiny, regenerated if deleted)
-  library.db              scanned library (SQLite; library.json, if present, is a legacy leftover)
-  progress.json           per-book listening position, speed
-  bookmarks.json          per-book bookmarks
-  normalization.json      per-book measured loudness gain
-  metadata-overrides.json per-book online metadata corrections
-  ebook-pairings.json     book <-> EPUB pairings for Read along
-  transcripts\            per-book Whisper transcripts
-  diagnostic.log          scan progress and unexpected-shutdown diagnostics
-  scan-state.json         when the last full (deep) scan completed
-  session.json            present only while the app runs (see below)
+  library.db              the scanned library (SQLite)
+  progress.json           position and speed for each book
+  bookmarks.json          bookmarks
+  normalization.json      measured loudness for each book
+  metadata-overrides.json corrections from Look up details online
+  ebook-pairings.json     which EPUB goes with which audiobook
+  covers\                 cover art from your files
+  covers-online\          covers from the online lookup
+  waveforms\              seek-bar waveforms (small, rebuilt if deleted)
+  transcripts\            Whisper transcripts
+  diagnostic.log          scan progress and crash diagnostics
+  scan-state.json         when the last full scan finished
+  session.json            exists only while the app is running
+  userData\               Electron's own profile and caches
 ```
 
-Scanning happens in two phases. The first pass reads just tags and duration —
-enough to show the grid and start playing — deferring cover art and (for
-single-file `.m4b`/`.m4a` books) chapter extraction to a low-priority
-background pass afterward, which resumes automatically if interrupted and
-jumps the queue for whatever book you open first. Results are cached against
-each file's size and mtime, so rescans only reparse what changed.
+**Backups.** **File → Backup data…** saves your progress, bookmarks, normalization and metadata corrections to a single timestamped file. It suggests `%APPDATA%\Midnight Athenaeum Backups`, next to the data folder rather than inside it, so losing one doesn't lose the other. **File → Restore from backup…** shows what a backup holds and replaces your current data only after you confirm. A restore can't be undone. Online covers aren't in the backup; look the book up again to get one back.
 
-Routine launch scans take a fast path that only checks each book's folder,
-which can miss a file re-tagged in place under the same name. **Rescan** (in
-the top bar's **Library** menu)
-always does the full per-file check, and a launch scan does it on its own
-once a week, so a library edited outside the app catches up either way.
-While any scan is running, the Rescan button becomes **Cancel scan** —
-cancelling leaves your library exactly as it was before the scan started.
+**If something goes wrong.** After a crash or any exit that wasn't a normal quit, the next launch tells you and offers to open `diagnostic.log`. Attaching it to a bug report helps a lot.
 
-Books whose files couldn't be read (a permission problem, a file locked by
-another program, a flaky drive) are flagged rather than silently showing up
-as "Unknown author": a warning icon on the card, an explanation in the book
-view, and a **Read problems** filter tab that appears only while there are
-any. **Folders → Retry books with read problems** tries them again.
+## How it reads your library
 
-If the app ever crashes or is closed some other way than quitting normally,
-the next launch says so and offers to show `diagnostic.log` — attaching it
-to a bug report makes the problem much easier to track down. (`session.json`
-is how it knows: it's removed on every normal quit.)
+| On disk | In the app |
+| --- | --- |
+| One `.m4b` / `.m4a` file | One book, with the chapters stored inside the file |
+| A folder of `.mp3` tracks | One book, one chapter per track |
+| `Disc 1/`, `Disc 2/` subfolders | One book |
+| GraphicAudio-style `Title (1 of 2)`, `Title (2 of 2)` folders | One book, marked **Full cast** |
 
-### Backup and restore
+<details>
+<summary><b>More on scanning, grouping and chapters</b></summary>
 
-**File → Backup data…** bundles `progress.json`, `bookmarks.json`,
-`normalization.json`, and `metadata-overrides.json` into one timestamped JSON
-file and lets you choose where to save it — deliberately defaulting to
-`%APPDATA%\Midnight Athenaeum Backups`, a sibling of the data folder rather than
-something inside it, so deleting or corrupting the live data folder can't take
-the backup down with it too. Cached cover images from the online lookup aren't
-included (they're just re-fetchable), so a restored override may briefly show
-no cover until you look it up again.
+**Grouping.** Subfolders are only merged as discs when there are several of them and at least one has a disc-style name, so a series folder with one book per subfolder stays as separate books. Full-cast productions split across sibling folders are recognized by the `GraphicAudio` folder naming or a `[Dramatized Adaptation]` / "full cast" marker. They're merged into one book with a badge, and "Narrated by" becomes "Cast:", since the tag there is usually a studio credit.
 
-**File → Restore from backup…** reads a backup file, shows what it contains
-(book counts, when it was made) in a confirmation dialog, and — only if you
-confirm — replaces your current progress, bookmarks, normalization, and
-online-metadata data with it. This can't be undone, so it's worth being sure
-before confirming.
+**Series.** Series names and numbers come from titles such as `"Warmage: Spellmonger, Book 2"`, which becomes *Spellmonger #2*. A series tile only appears when at least two books share the series name and the author, which keeps big multi-author franchises from collapsing into one pile. On the test library this formed around 360 series covering about 1,500 books.
 
-To scan without launching the app (useful for a first run):
+**Chapters.** Almost every `.m4b` stores its chapters as a QuickTime text track, which common tag libraries don't read. Midnight Athenaeum has its own MP4 parser for this (`src/main/mp4-chapters.js`), with a fallback to Nero `chpl` chapters. It reads only the parts of the file it needs, so it's about 50× faster than decoding the whole file, and it still recovers chapters, tags and covers from files whose ends are slightly damaged. A book with no embedded chapters but a `.cue` sheet next to it gets its chapters from that. Books with per-chapter artwork show it in the chapter list, the player and the Windows media flyout.
 
-```powershell
-node prime.mjs "E:\Books"
-```
+**Scanning.** The first pass reads tags and lengths only. Covers and chapters come in a second, low-priority pass that resumes if interrupted. Results are cached by file size and modified time, so later scans only reread what changed. Everyday launch scans just check each book's folder. **Rescan** in the Library menu does a full check of every file, and a launch scan does one by itself once a week. While a scan runs, Rescan becomes **Cancel scan**, which leaves the library exactly as it was.
 
-`probe.mjs` dumps an MP4's box structure, which is the quickest way to see how a
-particular file stores its chapters:
+**Finished books.** A book counts as finished once you're within 30 seconds of the end. **Mark as finished / Mark as not finished** on a book's page overrides that, for a book you finished elsewhere or one you gave up on at 99%. **Reset progress** (in the ⋯ menu) clears it along with your position. Deleting a bookmark or resetting progress shows an **Undo** instead of asking first.
 
-```powershell
-node probe.mjs "path\to\book.m4b"
-```
+</details>
 
-## Layout
+<details>
+<summary><b>More on the audio features</b></summary>
 
-```
-src/main/
-  main.js            app lifecycle, window, IPC
-  paths.js           where app data is written
-  library.js         scanning, tag reading, cover extraction
-  parse-core.js      per-file metadata extraction (tags, genres, full-cast detection)
-  group.js           files -> books (disc merging, m4b vs mp3-folder)
-  db.js              SQLite library persistence (library.db)
-  mp4-chapters.js    MP4/M4B chapter + duration parser
-  cue.js             .cue sheet chapter fallback
-  media-protocol.js  ab-media:// with byte-range support
-  metadata-lookup.js Open Library search/description/cover fetch
-  audible.js         .aax decryption
-  epub.js            EPUB parsing for Read along
-  ebook-pairing.js   audiobook <-> EPUB matching
-  transcribe.js      whisper.cpp transcription + transcript search
-  clip.js            bookmark clip (audio/image) export
-  waveform.js        per-book seek-bar loudness waveform
-  ffmpeg-path.js     locates the bundled ffmpeg.exe (dev and packaged)
-  duplicates.js      duplicate-book detection
-  reorganize.js      reorganize-by-author moves + undo journal
-  finished.js        finished-status tracking
-  discord-presence.js Discord Rich Presence integration
-  updater.js         electron-updater wiring
-  taskbar.js         thumbbar buttons + jump list
-  store.js           atomic JSON persistence
-  preload.js         contextBridge API
-src/renderer/        UI (no framework)
-```
+**Skip silence** watches the audio and, when a quiet gap lasts about 0.7 seconds, briefly speeds playback up until speech returns. Shorter pauses, such as a narrator taking a breath, are left alone. It works on top of your chosen speed, capped so speech stays intelligible.
 
-Audio is served over a custom `ab-media://` protocol with HTTP range support
-rather than by disabling `webSecurity`, so seeking inside a 40-hour file doesn't
-re-read from the start. The handler validates every request against the folders
-actually in your library, so it can't be used to read arbitrary files.
+**Volume normalization** measures a book's loudness over about 30 seconds the first time it plays (books in the test library were spread over about 7 dB) and saves a gain for it. The gain is clamped and peak-limited, so a quiet book is never boosted into clipping.
+
+**Voice Boost** uses two filters: a high-pass around 100 Hz removes rumble, and a lift around 2.8 kHz brings out the consonants that separate words at high speed. Both fade in and out smoothly.
+
+All three run in one Web Audio chain (`source → analyser → normalize → voice boost → volume`). Loudness is measured before your volume setting, so where you leave the slider changes nothing.
+
+**Sleep timer**: 5 to 60 minutes, end of chapter, or end of book. The last 20 seconds fade out. **+5 minutes** extends the timer, or restarts it and resumes playback if it already ran out. The countdown only runs while audio is playing.
+
+</details>
+
+<details>
+<summary><b>More on transcription, Read along, online lookup and Audible files</b></summary>
+
+**Transcription** (⋯ menu → **Transcribe this book**) converts each track with the bundled FFmpeg and runs whisper.cpp on it. It uses your GPU through Vulkan when it can and the CPU otherwise. The first run downloads a speech model (about 148 MB) into the data folder once. A long book takes anywhere from a few minutes on a GPU to a couple of hours on a CPU, which is why it's one book at a time. **Search transcript** finds a phrase and jumps to it ("where do they first mention the sword"), and the captions toggle shows the current line while the book plays. **Delete transcript** frees the space. Nothing is sent anywhere.
+
+**Read along** pairs an EPUB automatically when one sits in the same folder or a nearby `epub` / `E-Books` folder, and otherwise asks you to choose the file. A background pass checks the whole library this way, which powers the **Has ebook** filter. The panel follows along with the audio when it's confident: directly when the audiobook and ebook have the same number of chapters, or by position when they don't. Otherwise it stays where you put it. The highlighted paragraph is an estimate based on how far into the chapter you are, not word-level sync. EPUB only; MOBI and PDF aren't supported.
+
+**Look up details online** searches [Open Library](https://openlibrary.org) for a book's title, author, description and a sharper cover, and applies the one you pick on top of the file's tags. It's off until you turn it on, and the first time it shows exactly what it sends. Nothing is looked up automatically. Corrections are saved locally, so they work offline. **Revert to file tags** removes a correction. It fixes metadata only; it doesn't regroup books into series.
+
+**Audible `.aax`**: enter your own activation bytes once (**File → Set Audible activation bytes…**, stored locally and never sent anywhere), then use **File → Decrypt Audible file (.aax)…**. The decrypted `.m4b` is saved next to the original, which isn't touched. Adding or rescanning a folder that holds `.aax` files offers to decrypt them all. Decrypted books get an **AUDIBLE** badge.
+
+**Duplicates** groups books by title and author, then by length and track count. Two or more copies of the same recording are real duplicates. A same-title book with a different narrator is shown for context but never offered for removal. Removed copies go to the Recycle Bin, and only that book's own files move, never a folder it shares with other books.
+
+**Reorganize by author** (Library ▾ menu or File menu) moves books into `<library folder>/<Author>/<Title>/` after showing you the full plan. It never overwrites a file, puts a book back if it can't move all of it, and leaves folders shared with other books in place. Every move is logged, so **File → Undo last reorganization…** can put everything back, even after an interruption. Progress, bookmarks, transcripts and the rest move with their books. It's the one feature that moves your real files, so consider **File → Backup data…** first.
+
+**Windows integration.** The media flyout and lock screen show the book, author, cover and current chapter, and hardware media keys work, with next/previous jumping by chapter. Hover the taskbar button for previous chapter, play/pause and next chapter. Right-click it for a **Continue Listening** jump list, which needs Windows' "Show recently opened items in Start, Jump Lists, and File Explorer" setting turned on.
+
+**Theme.** The ☀/☾ button switches between light and dark, and your choice is applied before the window draws, so there's no flash. To follow Windows again, run `localStorage.removeItem('theme')` in DevTools.
+
+</details>
 
 ## Known limitations
 
-- **Series-tagged titles.** Some publishers set every volume's `album` tag to the
-  series name. For single-file books the more specific `title` tag is used
-  instead, but a multi-track book (a folder of mp3s) has only the series name to
-  show, so volumes of the same series can render with an identical title even
-  though they are correctly kept as separate books. The folder names distinguish
-  them on disk.
-- **Box sets stay whole.** A single file (or folder) containing several novels is
-  one entry with one long chapter list; there is no reliable signal to split it
-  into constituent books.
-- **Merged m4b parts use one chapter per file.** When a book shipped as numbered
-  `.m4b` segments is merged, each segment becomes one chapter; any chapters
-  embedded inside a segment are not surfaced.
+- **Series names as titles.** Some publishers put the series name in every volume's `album` tag. Single-file books use the more specific `title` tag instead, but a folder of mp3s only has the series name, so volumes of one series can show the same title. They're still kept as separate books, and the folder names tell them apart.
+- **Box sets stay whole.** One file or folder holding several novels is one book with one long chapter list; nothing in the files says where to split it.
+- **Merged `.m4b` parts get one chapter per file.** When a book shipped as numbered `.m4b` parts is merged, each part becomes one chapter, and any chapters inside a part aren't shown.
 
-## Online metadata lookup
+## Building from source
 
-Scanned tags are sometimes wrong or incomplete — a garbage ripper tag as the
-author, a missing description, no embedded cover. The book view's **Look up
-online** button searches [Open Library](https://openlibrary.org) for the real
-title, author, description, and a higher-resolution cover, and lets you apply
-one as a correction on top of the scanned data.
+You'll need:
 
-It's opt-in and off by default — the first click shows what it does and what it
-sends before turning it on, and nothing is looked up automatically at any other
-time (no lookups on scan, on library load, or in the background). Everything
-fetched is cached locally in `metadata-overrides.json` and `covers-online\`, so
-once applied a book displays correctly offline. **Revert to file tags** on a
-corrected book removes the override (and its cached cover) and goes back to
-what was scanned from the file.
+- **Node.js 22.12 or newer.**
+- **Visual Studio 2022 or newer with the "Desktop development with C++" workload** (the free Build Tools edition is fine), with the **Visual Studio Installer** still present. The SQLite module is compiled during install, and `node-gyp` finds Visual Studio through the Installer. If the Installer is missing you'll get *"Could not find any Visual Studio installation to use"* even with the compiler in place; repairing the Installer fixes it.
 
-Source is Open Library only. Google Books' keyless tier returned a quota error
-on the very first request in testing, before shipping a single real query,
-which would have meant asking every user to obtain their own API key just to
-use the feature — rejected as too much friction for an opt-in convenience.
-Audible has no public API, and scraping it would be a ToS risk this app isn't
-taking on.
+```powershell
+npm install
+npm start
+```
 
-**Series-splitting is out of scope.** The original ask included using this
-lookup to split box sets / series-tagged titles apart. Open Library's series
-data turned out to be too sparse and inconsistent across this library's real
-books to build a reliable feature on — it's a metadata-correction tool
-(title/author/description/cover), not a re-grouping one. The existing
-[series detection](#series-grouping) (parsed from the title/author already in
-Midnight Athenaeum) and the [known series-tagged-title limitation](#known-limitations)
-above are unaffected by this feature.
+Update checks only work in an installed copy; `npm start` explains that instead. If no window appears, your shell probably has `ELECTRON_RUN_AS_NODE=1` set (VS Code's terminal does this), which makes Electron act as plain Node. Clear it with `$env:ELECTRON_RUN_AS_NODE=$null`.
 
-## Transcription & transcript search
-
-**Transcribe this book** (in the book view's **⋯** menu) runs a book through
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) entirely offline —
-no audio or text ever leaves your machine. Each track is converted to 16kHz
-mono PCM with a bundled `ffmpeg`, then transcribed; GPU acceleration (Vulkan)
-is used automatically when available, falling back to CPU otherwise. The
-first transcription downloads a ~148MB English speech model once, into the
-data folder, then reuses it for every book after that.
-
-Once transcribed, **Search transcript** finds every line matching a phrase
-and jumps straight to that moment — "find where they first mention the
-sword" — and a captions toggle shows the current line live while that book
-plays. Only one book transcribes at a time; a long audiobook can take
-anywhere from a few minutes (GPU) to a couple of hours (CPU-only), so it's
-opt-in per book rather than a whole-library job.
-
-It's off by default in the sense that nothing transcribes until you ask —
-there's no separate opt-in gate beyond clicking the button, since (unlike
-the online metadata lookup) nothing here ever leaves the machine. **Delete
-transcript** removes a book's saved transcript if you want the disk space
-back or want to re-run it later.
-
-Per-chapter summaries are out of scope for now — Whisper transcribes, it
-doesn't summarize, and doing that well would need its own model/approach
-decision rather than an extension of this feature.
-
-## Audible .aax decryption
-
-**File → Decrypt Audible file (.aax)…** decrypts one of your own `.aax` files
-into a plain `.m4b` right alongside it, using your own Audible activation bytes
-(entered once via **File → Set Audible activation bytes…**, stored locally,
-used only to decrypt — never sent anywhere). The original `.aax` is never
-touched. Adding a folder that contains undecrypted Audible files — or running
-**File → Rescan library** on one already in your library — also offers to
-decrypt all of them at once. A decrypted book shows a small "AUDIBLE" badge on
-its card.
-
-## Listening stats
-
-The **Stats** button in the top bar opens a view of total time listened,
-books finished, your current day streak, top 5 authors and narrators, and a
-12-week listening pace chart. Streak and pace tracking started with this
-feature, so there's no historical data to back-fill from before you first saw
-it.
-
-## Finding duplicate books
-
-**File → Find duplicate books…** scans your already-scanned library for the
-same book filed in more than one place — no new file access, just grouping
-data that's already there. Books are grouped by title and author, then split
-into distinct *recordings* by matching audio length and track count: a
-recording with two or more copies is a real duplicate; a same-title
-recording with only one copy — a different narrator, say — is shown for
-context but never offered for removal. Both cases turn up in real libraries
-side by side (three different narrators of the same book is not the same
-thing as the same file copied into two category folders), so telling them
-apart correctly is the point of the feature, not an edge case.
-
-Removing a copy sends its file(s) to the Recycle Bin, never a permanent
-delete, and only ever the files that book actually owns — never the whole
-containing folder, since a folder can hold other, unrelated books alongside
-it. The library updates immediately; no rescan needed.
-
-## Reorganizing your library by author
-
-**File → Reorganize library by author…** moves every book on disk into
-`<library folder>/<Author>/<Title>/`. Nothing moves until you review the
-full plan and explicitly confirm — the preview shows exactly what would go
-where, plus how many books are already correctly filed or skipped (books
-outside any configured library folder).
-
-A folder that's shared by more than one unrelated book — several audio
-dramas filed side by side, or an author folder with loose audio plus other
-books in subfolders — only has that specific book's own files moved out
-(keeping their subfolders); the shared folder itself is never renamed out
-from under its other occupants. No move ever overwrites an existing file,
-and a book that can't be moved completely (a file in use, say) is put back
-where it was rather than left split across two folders.
-
-Every individual move is journaled as it happens, so **File → Undo last
-reorganization…** can put everything back exactly where it was, including
-after an interruption or a cancelled run. If some files can't be moved back
-(still in use), Undo says so and can simply be run again. Listening progress, bookmarks,
-loudness normalization, metadata overrides, and transcripts all move with
-their book, even though moving a book changes its internal id.
-
-This is the highest-risk feature in the app, since a bug moves real files
-rather than just app data — consider **File → Backup data…** first if
-you'd like an extra safety net beyond the built-in undo.
-
-## Read along
-
-The **Read along** button in the book view pairs an EPUB with the audiobook
-you're viewing and shows its current chapter's text in a side panel while
-you listen. Pairing is automatic when it can be (matched by folder
-proximity — same folder, or an `epub`/`E-Books`-style subfolder next to it),
-falling back to a native file picker when it can't confidently guess; a
-background pass gradually checks the whole library this way, powering a
-**Has ebook** library filter and a small book-icon badge on matching cards.
-
-The panel auto-advances to the ebook chapter matching what's playing when
-it's confident — the audio and ebook have the same chapter count (direct
-mapping), or a weaker proportional-position signal when they don't — and
-never guesses when neither signal is strong; it just stays wherever you last
-navigated it, with manual chapter controls always available regardless.
-Within a chapter, the paragraph nearest your position gets a soft highlight,
-estimated from how far through the audio chapter you are — a genuinely
-useful approximation, not real synced highlighting (that would need the
-Whisper transcript aligned to text, a bigger future project).
-
-Scoped to EPUB only for now — MOBI is a proprietary format Amazon itself
-deprecated in 2021, and PDF has no reliable chapter structure, so both would
-take considerably more work for considerably less reliable results.
-
-## Keyboard
-
-| Key | Action |
+| Command | What it does |
 | --- | --- |
-| `Space` | Play / pause |
-| `←` / `→` | Back / forward (skip amount, default 30s — set under **Settings ⚙ → Skip amount**) |
-| `Shift` + `←` / `→` | Back / forward 5 min |
-| `B` | Add a bookmark at the current spot |
-| `S` | Toggle skip-silence |
-| `N` | Toggle volume normalization |
-| `V` | Toggle Voice Boost EQ |
-| `T` | Open the sleep-timer menu |
-| `Esc` | Close whatever is open (right-click menu, sleep menu, Folders panel, a toast), otherwise go back to the library |
+| `npm run dist` | Builds `dist\MidnightAthenaeum-Setup-<version>.exe`, the same way the release build does |
+| `npm run pack` | Builds an unpacked app in `dist\win-unpacked\` for a quick test |
+| `node scripts/test-unpack.cjs` | Builds that folder and launches it against the demo library as a regression check |
+| `node scripts/seed-demo-library.cjs [dir]` | Creates the made-up demo library used for screenshots |
+| `node prime.mjs "E:\Books"` | Scans a folder without opening the app (handy for a first big scan) |
+| `node probe.mjs "book.m4b"` | Dumps an MP4's box structure, to see how a file stores its chapters |
+| `npm run icons` | Regenerates `assets/icon.png` and `build/icon.ico` from the logo |
 
-Shortcuts are ignored while a text box or other control has keyboard focus —
-including the seek bar after you've clicked it; click anywhere else (or press
-`Tab`) to hand the keys back to the shortcuts.
+Planned work is in [docs/ROADMAP.md](docs/ROADMAP.md) and the history of each release is in [CHANGELOG.md](CHANGELOG.md).
 
-## Windows media integration
+<details>
+<summary><b>Project layout</b></summary>
 
-Midnight Athenaeum shows up in the Windows media flyout (the popup on the volume
-overlay / `Win+G`-adjacent media panel) and the lock screen, with the current
-book's title, author, and cover, and the subtitle updates live to the current
-chapter as you listen. Hardware and keyboard media keys (play/pause,
-previous/next track) control playback the same way the in-app buttons do —
-"previous/next track" jumps a chapter, matching the ⏮/⏭ buttons. This is the
-standard [Media Session](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API)
-web API, which Chromium wires up to Windows' System Media Transport Controls
-on its own — no extra setup needed.
+```
+src/main/
+  main.js             app lifecycle, window, menus, IPC
+  paths.js            where app data is written
+  library.js          scanning, tag reading, cover extraction
+  parse-core.js       per-file metadata (tags, genres, full-cast detection)
+  group.js            files -> books (disc merging, m4b vs mp3 folders)
+  db.js               SQLite library storage (library.db)
+  mp4-chapters.js     MP4/M4B chapter and duration parser
+  cue.js              .cue sheet chapter fallback
+  media-protocol.js   ab-media:// with byte-range support
+  metadata-lookup.js  Open Library search, description and cover fetch
+  audible.js          .aax decryption
+  epub.js             EPUB parsing for Read along
+  ebook-pairing.js    audiobook <-> EPUB matching
+  transcribe.js       whisper.cpp transcription and transcript search
+  clip.js             bookmark clip (audio and image) export
+  waveform.js         seek-bar loudness waveform
+  ffmpeg-path.js      finds the bundled ffmpeg.exe
+  duplicates.js       duplicate detection
+  reorganize.js       reorganize-by-author moves and undo journal
+  finished.js         finished-status tracking
+  discord-presence.js Discord Rich Presence
+  updater.js          electron-updater wiring
+  taskbar.js          thumbnail toolbar and jump list
+  store.js            atomic JSON writes
+  preload.js          contextBridge API
+src/renderer/         the UI (plain HTML, CSS and JS, no framework)
+```
 
-The taskbar button also gets its own **thumbnail-toolbar** (hover over the
-taskbar icon) with previous chapter / play-pause / next chapter buttons, and
-right-clicking the taskbar icon (or the Start tile, if pinned) shows a
-**Continue Listening** jump list of your most recently-played books — click
-one to jump straight to it, launching Midnight Athenaeum if it isn't already running.
-The jump list depends on Windows' own "Show recently opened items in Start,
-Jump Lists, and File Explorer" setting (Settings → Personalization → Start);
-if that's off, the list just won't appear — nothing to configure on
-Midnight Athenaeum's side.
+Audio goes through the `ab-media://` protocol with HTTP range support, so seeking in a 40-hour file doesn't reread it from the start, and Electron's `webSecurity` stays on.
 
-## Finding your place
+</details>
 
-The library opens with a **Continue listening** shelf — the books you're partway
-through, most-recently-played first, one click from resuming. Filter tabs (All /
-In progress / Finished / Not started / Has ebook / Full cast, plus Read problems
-when any book has one) narrow the grid below, and a **Genre** dropdown next to Sort — populated from whatever genre
-tags are actually in your library, hidden entirely if none are — narrows it
-further on top of whichever tab is active; the search box also matches genre
-text. Each book remembers its own **playback speed**, and resuming after a
-pause **rewinds a few seconds** (more the longer you were away) so you don't
-lose the thread.
+<details>
+<summary><b>Cutting a release</b></summary>
 
-The seek bar shows the book's **loudness waveform** — quiet passages, pauses
-and loud scenes are visible at a glance — with small ticks marking each
-chapter boundary. Hover or drag anywhere on it to see the exact time you'd
-land on before letting go. The waveform is worked out once, in the
-background, the first time you open a book (a few seconds per hour of
-audio); until then the bar is a plain line and everything works as usual.
+1. In [CHANGELOG.md](CHANGELOG.md), turn the `[Unreleased]` items into a `## [x.y.z] - YYYY-MM-DD` section. This text becomes the GitHub release notes and what the in-app updater shows.
+2. Bump `version` in `package.json` (and the first two `version` entries in `package-lock.json`) to match.
+3. Commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-The **Skip** dropdown in the player sets how far the ↺/↻ buttons and the plain
-`←`/`→` keys jump — 10/15/30/45/60s, 30 by default. The buttons' labels update to
-match, and it's remembered across restarts. `Shift`+`←`/`→` is a separate, fixed
-5-minute jump either way.
+The tag starts [`release.yml`](.github/workflows/release.yml), which builds the installer on `windows-latest`, publishes it to a GitHub release, and sets the notes from the changelog. The build fails if that changelog section is missing. A failed run can be retried by hand (`workflow_dispatch`) against the same tag.
 
-Finished status is normally automatic — a book counts as finished once you're
-within 30 seconds of the end — but the book view has a **Mark as finished / Mark
-as not finished** button for the two cases that can't detect on their own: a book
-you finished elsewhere (no listening position recorded here at all), or one you
-gave up on that's sitting at 99% and cluttering "In progress." The button always
-wins over the automatic guess until you toggle it again or use **Reset progress**,
-which clears the override along with everything else.
+CI runs Node 22, which comes with npm 10. If you change dependencies, regenerate `package-lock.json` with `npx npm@10 install --package-lock-only`, because a lockfile written by npm 11 can fail CI's `npm ci`.
 
-### Series grouping
-
-The **Group series** toggle collapses the volumes of a series into a single tile
-(e.g. all 15 Spellmonger books become one), so a large library reads as series
-rather than a wall of covers. Click a tile to open the series and see its volumes
-in reading order; opening a volume and pressing Back returns you to the series.
-
-Series are detected from the book title and author — `"Warmage: Spellmonger,
-Book 2"` → *Spellmonger #2* — entirely in the app, with no re-scan. Grouping only
-forms a tile when **two or more books share a series name and author**, which
-keeps multi-author franchises (e.g. everything with "Star Wars" in the title) from
-collapsing into one meaningless pile. Books whose titles don't spell out a series
-(standalones, un-numbered novellas) stay as normal cards. On the real test library
-this groups ~360 series covering ~1,500 books; the rest show individually.
-
-### "NEW" badge
-
-Books added since you last opened Midnight Athenaeum get a small **NEW** pill on their
-cover, Spotify/Netflix-style — useful for a library that keeps growing. It
-clears the next time you open the app, not the moment you glance at it, so it
-doesn't disappear before you've actually had a chance to notice it. A brand new
-install doesn't retroactively badge your whole library. With **Group series**
-on, a series tile shows NEW too if any volume inside it is new — otherwise a
-newly added volume of a series you already own would be invisible behind the
-tile.
-
-## Bookmarks
-
-Press `B` or the 🔖 button in the player to drop a bookmark at the current spot;
-its label defaults to the current chapter. Bookmarks appear in the book's detail
-view, where you can rename them, add a note, jump back with one click, or delete
-them. Every manual pause also drops a single rolling **"Last stop"** marker so you
-can always find where you set the book down — editing it makes it permanent.
-Bookmarks are stored in `bookmarks.json` in the data folder.
-
-Deleting one doesn't ask first — it shows a brief **Undo** toast instead, since a
-delete you didn't mean is a one-click fix rather than something worth interrupting
-you to confirm. The same applies to **Reset progress** in the book view. Undo
-restores the exact bookmark or the exact position/speed you had, not an
-approximation.
-
-**Clip** on a bookmark row opens a small editor: two sliders pick a span around
-the bookmark, then export either a short MP3 you can share anywhere or a square
-image card (cover + title/author + quote + timestamp) ready for social. A span
-crossing a track boundary is handled correctly rather than cut off, and the
-quote auto-fills from a transcript when the book has one (fully editable
-either way).
-
-## Skip silence
-
-The ⏩ button (or `S`) shortens the dead air in a book. The audio is routed
-through a Web Audio `AnalyserNode`; when it detects a *sustained* quiet gap
-(≈0.7s, so a narrator pausing to breathe mid-sentence is left alone — a
-shorter threshold was audibly clipping into those) it briefly raises the
-playback rate so the gap passes quickly, then snaps back to your speed the
-instant speech returns — no hard cut. It stacks on your per-book speed (capped so
-playback stays intelligible) and keeps working while the app is in the
-background. On a long book with lots of pauses this reclaims a meaningful chunk
-of time.
-
-## Theme
-
-Follows the OS light/dark preference until you choose otherwise. The ☀/☾ button
-in the top bar toggles between light and dark; once you click it, that choice is
-remembered (`localStorage`) and applied before the window paints, so there's no
-flash of the wrong theme on launch. To go back to following the system, clear it:
-`localStorage.removeItem('theme')` in DevTools, or delete `Local Storage` under
-the app's data folder.
-
-## Volume normalization
-
-Books ripped from different sources sit at wildly different levels (~7 dB spread
-across the test library), so switching books used to mean reaching for the volume
-slider. The ⚖ button (on by default; `N` toggles) evens this out: the first time a
-book plays, its gated loudness is measured over ~30 seconds and a gain is computed
-to bring it to a common level, stored in `normalization.json` and applied
-instantly on every later play. The gain is clamped and peak-limited so boosting a
-quiet book never clips.
-
-The audio runs through a small Web Audio graph (`source → analyser →
-normalize gain → voice boost EQ → volume gain → output`). Putting the
-analyser first means loudness is measured at full scale regardless of your volume
-setting; putting volume in the graph (rather than on the element) means the
-measurement — and skip-silence — are unaffected by where you set the slider.
-
-## Voice Boost
-
-A speech-tuned EQ for fast listening, where deep-voiced narration turns muddy
-at 2.5–3×. The 🎚 button (off by default; `V` toggles) runs two
-`BiquadFilterNode`s: a highpass around 100Hz clears out low rumble that eats
-headroom without carrying intelligibility, and a peaking filter lifts the
-~2.8kHz consonant/sibilance range that actually separates words at speed.
-Both ramp in and out smoothly rather than snapping, and — like skip-silence
-and normalization — live in the shared Web Audio graph rather than the
-`<audio>` element itself, so it stacks cleanly with both.
-
-## Sleep timer
-
-The moon control in the player bar stops playback after a set time — a fixed
-duration (5–60 min), at the **end of the current chapter**, or at the **end of
-the book**. The volume fades gently over the last 20 seconds rather than cutting
-out. If you fall asleep, resuming rewinds 30 seconds so you don't lose your place,
-and **+5 minutes** extends (or restarts) the timer and picks playback back up.
-The duration countdown only runs while audio is playing, so pausing pauses it too.
+</details>
 
 ## Third-party software and licenses
 
-The MIT license in [LICENSE](LICENSE) covers Midnight Athenaeum's own code.
-The installer also includes other people's software, each under its own
-license:
+Midnight Athenaeum's own code is MIT-licensed ([LICENSE](LICENSE)). The installer also includes other projects, each under its own license:
 
 | Component | Used for | License |
 | --- | --- | --- |
 | [Electron](https://www.electronjs.org/) / Chromium | the app runtime | MIT; Chromium's component licenses |
-| [FFmpeg](https://ffmpeg.org/) (via [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)) | audio conversion for transcription, waveforms, clips, and `.aax` decryption | **GPL v3** (see below) |
+| [FFmpeg](https://ffmpeg.org/) (via [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)) | audio conversion for transcription, waveforms, clips and `.aax` decryption | **GPL v3** (see below) |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (via [@kutalia/whisper-node-addon](https://www.npmjs.com/package/@kutalia/whisper-node-addon)) | offline transcription | MIT |
 | [SQLite](https://sqlite.org/) (via [@vscode/sqlite3](https://github.com/microsoft/vscode-node-sqlite3)) | the library database | public domain; binding BSD-3-Clause |
 | [music-metadata](https://github.com/Borewit/music-metadata) | reading audio tags | MIT |
-| [electron-updater](https://www.electron.build/auto-update), [@xhayper/discord-rpc](https://github.com/xhayper/discord-rpc) and their dependencies | updates, Discord presence | MIT / ISC / Apache-2.0 / BSD and similar permissive licenses |
+| [electron-updater](https://www.electron.build/auto-update), [@xhayper/discord-rpc](https://github.com/xhayper/discord-rpc) and their dependencies | updates, Discord presence | MIT / ISC / Apache-2.0 / BSD and similar |
 
-**About FFmpeg:** the bundled `ffmpeg.exe` is a GPL v3 build (gyan.dev's
-"essentials" build of FFmpeg 6.1.1). Midnight Athenaeum runs it as a separate
-program rather than linking it into its own code, which is why the app itself
-can stay MIT-licensed. The GPL v3 text and a pointer to the exact source
-(<https://github.com/FFmpeg/FFmpeg/commit/e38092ef93>, built as described at
-<https://www.gyan.dev/ffmpeg/builds/>) are installed right next to it, in
-`resources\app.asar.unpacked\node_modules\ffmpeg-static\`
-(`ffmpeg.exe.LICENSE`, `ffmpeg.exe.README`). Electron's and Chromium's
-license files (`LICENSE.electron.txt`, `LICENSES.chromium.html`) are in the
-install folder itself.
+The bundled `ffmpeg.exe` is a GPL v3 build (gyan.dev's "essentials" build of FFmpeg 6.1.1). The app runs it as a separate program rather than linking it, so the app itself stays MIT. The GPL v3 text and a pointer to the exact source (<https://github.com/FFmpeg/FFmpeg/commit/e38092ef93>, built as described at <https://www.gyan.dev/ffmpeg/builds/>) are installed next to it in `resources\app.asar.unpacked\node_modules\ffmpeg-static\` (`ffmpeg.exe.LICENSE`, `ffmpeg.exe.README`). Electron's and Chromium's license files (`LICENSE.electron.txt`, `LICENSES.chromium.html`) are in the install folder.
 
-The speech model transcription downloads on first use (`ggml-base.en`) comes
-from the whisper.cpp project and is MIT-licensed.
+The speech model downloaded for transcription (`ggml-base.en`) comes from the whisper.cpp project and is MIT-licensed.
