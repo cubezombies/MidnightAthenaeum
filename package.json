@@ -38,15 +38,23 @@
     "@discordjs/rest": {
       "undici": "^6.28.1"
     },
-    "node-gyp": {
-      "undici": "^6.28.1"
-    },
+    "node-gyp": "^13.2.0",
     "ajv": {
       "fast-uri": "^3.1.6"
     },
     "js-yaml": "^4.3.2",
     "plist": {
       "@xmldom/xmldom": "^0.8.15"
+    },
+    "tar": "^8.0.2",
+    "cross-spawn": "^7.1.2",
+    "@electron/asar": "^4.3.4",
+    "semver@>=7.0.0 <7.8.6": "^7.8.6",
+    "app-builder-lib": {
+      "minimatch": "^11.0.8"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.8"
     }
   },
   "allowScripts": {

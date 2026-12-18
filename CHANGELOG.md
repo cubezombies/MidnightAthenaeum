@@ -8,6 +8,19 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+### Security
+- Patched `tar` to 8.1 (from 7.5) against a set of archive-extraction
+  advisories: symlink and path containment escapes, PAX header injection and
+  several memory/CPU denial-of-service issues. It is used only to unpack the
+  SQLite sources and Electron headers while building; the installed app never
+  extracts archives. `node-gyp` moves to 13.2 alongside it, because 12.x
+  cannot use tar 8.
+- Updated `semver` to 7.8.6 (regular-expression denial of service in range
+  parsing). The in-app updater uses it to compare versions.
+- Updated `cross-spawn` to 7.1.2 (Windows argument and command injection),
+  `@electron/asar` to 4.3 and `minimatch` to 11.0 (pattern-matching denial of
+  service and escaping bugs). All are build tooling only.
+
 ## [0.24.0] - 2026-11-26
 ### Changed
 - **Book view redesign.** A large **Play / Resume from 12:34 / Pause** button
