@@ -4078,7 +4078,7 @@ function closeReadAlong() {
 
 /** Opens the native file picker and persists the choice; returns true once a pairing is ready to show. */
 async function pickAndPairEbook(book) {
-  const picked = await window.api.pickEbookFile();
+  const picked = await window.api.pickEbookFile(book.id);
   if (picked.canceled) return false;
   const result = await window.api.setEbookPairing({ bookId: book.id, epubPath: picked.epubPath });
   if (!result.ok) {
