@@ -8,6 +8,8 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-18
+
 ### Security
 - Patched `tar` to 8.1 (from 7.5) against a set of archive-extraction
   advisories: symlink and path containment escapes, PAX header injection and
