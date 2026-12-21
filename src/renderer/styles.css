@@ -271,11 +271,35 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px; font-
 
 /* ---------- Continue listening shelf ---------- */
 .continue-section { margin-bottom: 26px; }
+.shelf-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin-bottom: 12px;
+}
+.shelf-header .section-label { margin-bottom: 0; }
+.shelf-nav { display: flex; gap: 4px; }
+.shelf-btn {
+  min-width: 40px; min-height: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.shelf-btn .icon { width: 18px; height: 18px; vertical-align: 0; }
+.shelf-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shelf-btn:disabled { opacity: .5; cursor: default; }
+.shelf-btn:disabled:hover { color: var(--muted); background: transparent; }
+/* No scrollbar: the arrow buttons, the wheel and keyboard focus scroll the
+   row, and the faded edge shows there is more. overflow stays auto so
+   trackpads and focus-into-view still work. */
 .continue-row {
   display: flex; gap: 16px; overflow-x: auto; padding-bottom: 8px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
 }
-.continue-row .card { width: 150px; flex-shrink: 0; }
+.continue-row::-webkit-scrollbar { display: none; }
+.continue-row .card { width: 150px; flex-shrink: 0; scroll-snap-align: start; }
+.continue-row.fade-end { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.continue-row.fade-start { mask-image: linear-gradient(to right, transparent, #000 48px); }
+.continue-row.fade-start.fade-end {
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
 
 /* ---------- Filter tabs ---------- */
 /* Wraps instead of squeezing: below ~1250px the tabs and the right-hand
