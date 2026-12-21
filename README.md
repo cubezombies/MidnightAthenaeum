@@ -96,7 +96,7 @@ The same Library menu lists your folders with a book count for each. Removing a 
 | `T` | Sleep timer |
 | `Esc` | Close whatever is open, otherwise go back to the library |
 
-Shortcuts pause while a text box or other control has focus, including the seek bar after you click it. Click elsewhere or press `Tab` to get them back.
+Shortcuts pause while you're typing in a text box. Click elsewhere or press `Tab` to get them back.
 
 ## Is it safe?
 
