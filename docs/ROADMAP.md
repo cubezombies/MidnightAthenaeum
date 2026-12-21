@@ -1590,15 +1590,15 @@ any `.m4b` with metadata, truncate its last few bytes).
 
 ## New candidates (2026-09-24 review)
 
-Grounded in a pass over the current code; none of these are started.
+Grounded in a pass over the current code. #1 and #2 have shipped; the rest aren't started.
 
-### 1. File pickers open in Downloads — **S**
+### 1. File pickers open in Downloads — **shipped** ✅
 Electron 43 defaults dialogs to Downloads, and three pickers still set no
 `defaultPath`: add library folder, pair an ebook, and decrypt `.aax`. Sensible
 defaults: the first library folder (or Music) for add-folder, the open book's
 own folder for the ebook picker.
 
-### 2. Shortcuts stop working after clicking the seek bar — **S**
+### 2. Shortcuts stop working after clicking the seek bar — **shipped** ✅
 The global `keydown` handler ignores every event whose target is an
 `input`/`select`/`textarea` (so typing in search doesn't trigger shortcuts) —
 but the seek bar is an `<input type="range">`, so once it's clicked, Space,
@@ -1649,7 +1649,7 @@ against effort:
    maintainer task, not code, but everything local depends on it: until
    it's fixed, one clean install breaks local builds.
 2. **New candidates #1 and #2** (dialog defaults, shortcuts after seeking) —
-   small, user-visible papercuts.
+   small, user-visible papercuts. **Done** ✅
 3. **CI on pull requests (with a required check) + lint + CodeQL + keeping
    the e2e checks** (Distribution & tooling #1, #3, #4) — Dependabot PRs
    arrive with zero checks; this is what makes dependency updates safe to

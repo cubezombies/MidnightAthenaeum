@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('api', {
   hasReorganizeUndo: () => ipcRenderer.invoke('reorganize:hasUndo'),
   findEbookPairing: (bookId) => ipcRenderer.invoke('ebook:findPairing', bookId),
   setEbookPairing: (payload) => ipcRenderer.invoke('ebook:setPairing', payload),
-  pickEbookFile: () => ipcRenderer.invoke('ebook:pickFile'),
+  pickEbookFile: (bookId) => ipcRenderer.invoke('ebook:pickFile', { bookId }),
   getEbookToc: (bookId) => ipcRenderer.invoke('ebook:getToc', bookId),
   getEbookSpineHtml: (payload) => ipcRenderer.invoke('ebook:getSpineHtml', payload),
   getAudibleActivationBytes: () => ipcRenderer.invoke('audible:getActivationBytes'),

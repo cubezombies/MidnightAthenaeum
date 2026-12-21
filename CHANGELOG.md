@@ -8,6 +8,17 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+### Fixed
+- The file pickers for adding a library folder, pairing an ebook and
+  decrypting an `.aax` file now open in your library (or the book's own
+  folder) instead of Downloads.
+- Keyboard shortcuts keep working after you click the seek bar or the volume
+  slider.
+
+### Changed
+- The Continue listening shelf scrolls with arrow buttons and the mouse
+  wheel, and fades at the edges to show there's more. The scrollbar is gone.
+
 ## [0.24.1] - 2026-12-18
 
 ### Security

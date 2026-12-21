@@ -17,6 +17,9 @@
     <symbol id="icon-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <polyline points="15 18 9 12 15 6"/>
     </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 18 15 12 9 6"/>
+    </symbol>
     <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="4"/>
       <line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/>
@@ -186,7 +189,13 @@
       </div>
 
       <section id="continueSection" class="continue-section hidden">
-        <h3 class="section-label">Continue listening</h3>
+        <div class="shelf-header">
+          <h3 class="section-label">Continue listening</h3>
+          <div id="continueNav" class="shelf-nav hidden">
+            <button id="continuePrev" class="icon-btn shelf-btn" type="button" title="Scroll back" aria-label="Scroll back" aria-controls="continueRow"><svg class="icon" aria-hidden="true"><use href="#icon-chevron-left"></use></svg></button>
+            <button id="continueNext" class="icon-btn shelf-btn" type="button" title="Scroll forward" aria-label="Scroll forward" aria-controls="continueRow"><svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
+          </div>
+        </div>
         <div id="continueRow" class="continue-row"></div>
       </section>
 

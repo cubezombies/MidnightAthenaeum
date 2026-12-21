@@ -7,6 +7,7 @@ const el = {
   grid: $('grid'), gridTopSpacer: $('gridTopSpacer'), gridBottomSpacer: $('gridBottomSpacer'),
   emptyState: $('emptyState'), search: $('search'), libraryLoading: $('libraryLoading'),
   continueSection: $('continueSection'), continueRow: $('continueRow'),
+  continueNav: $('continueNav'), continuePrev: $('continuePrev'), continueNext: $('continueNext'),
   libraryToolbar: $('libraryToolbar'), filterTabs: $('filterTabs'), filterCount: $('filterCount'),
   genreFilterLabel: $('genreFilterLabel'), genreSelect: $('genreSelect'),
   groupToggle: $('groupToggle'), sortSelect: $('sortSelect'),
@@ -985,7 +986,56 @@ function renderContinueShelf() {
   el.continueSection.classList.toggle('hidden', inProgress.length === 0);
   el.continueRow.replaceChildren();
   for (const book of inProgress) el.continueRow.append(buildCard(book));
+  // The row's box often keeps its size when the card count changes, so the
+  // ResizeObserver below won't fire; refresh the arrows here too.
+  updateShelfNav();
 }
+
+/* Shelf scrolling: arrow buttons + edge fades instead of a scrollbar. */
+function shelfOverflow() {
+  const r = el.continueRow;
+  const max = r.scrollWidth - r.clientWidth;
+  return { overflows: max > 1, atStart: r.scrollLeft <= 1, atEnd: r.scrollLeft >= max - 1 };
+}
+
+function updateShelfNav() {
+  const { overflows, atStart, atEnd } = shelfOverflow();
+  el.continueNav.classList.toggle('hidden', !overflows);
+  // aria-disabled rather than disabled: a focused button that becomes
+  // disabled drops keyboard focus to <body> at the end of the row.
+  el.continuePrev.setAttribute('aria-disabled', String(!overflows || atStart));
+  el.continueNext.setAttribute('aria-disabled', String(!overflows || atEnd));
+  if (!overflows && el.continueNav.contains(document.activeElement)) {
+    el.continueRow.querySelector('.card')?.focus();
+  }
+  el.continueRow.classList.toggle('fade-start', overflows && !atStart);
+  el.continueRow.classList.toggle('fade-end', overflows && !atEnd);
+}
+
+function scrollShelf(direction) {
+  const btn = direction < 0 ? el.continuePrev : el.continueNext;
+  if (btn.getAttribute('aria-disabled') === 'true') return;
+  const r = el.continueRow;
+  const card = r.firstElementChild;
+  const stride = card ? card.offsetWidth + (parseFloat(getComputedStyle(r).columnGap) || 0) : 0;
+  const step = Math.max(stride, r.clientWidth - stride);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  r.scrollBy({ left: direction * step, behavior: reduce ? 'auto' : 'smooth' });
+}
+
+el.continuePrev.addEventListener('click', () => scrollShelf(-1));
+el.continueNext.addEventListener('click', () => scrollShelf(1));
+el.continueRow.addEventListener('scroll', updateShelfNav, { passive: true });
+new ResizeObserver(updateShelfNav).observe(el.continueRow);
+// A vertical wheel scrolls the shelf sideways until it reaches the end in
+// that direction; from there the page scrolls as normal.
+el.continueRow.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  const { overflows, atStart, atEnd } = shelfOverflow();
+  if (!overflows || (e.deltaY > 0 && atEnd) || (e.deltaY < 0 && atStart)) return;
+  el.continueRow.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
 
 /** A tile standing in for a whole series; opens the series view on click. */
 function buildSeriesTile(group, { delegate } = {}) {
@@ -4078,7 +4128,7 @@ function closeReadAlong() {
 
 /** Opens the native file picker and persists the choice; returns true once a pairing is ready to show. */
 async function pickAndPairEbook(book) {
-  const picked = await window.api.pickEbookFile();
+  const picked = await window.api.pickEbookFile(book.id);
   if (picked.canceled) return false;
   const result = await window.api.setEbookPairing({ bookId: book.id, epubPath: picked.epubPath });
   if (!result.ok) {
@@ -4871,8 +4921,20 @@ window.addEventListener('drop', async (e) => {
   }
 });
 
+// Keys a focused range slider handles itself; the global shortcuts must not
+// act on them too.
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
+// Text fields and other controls swallow shortcuts. The seek bar and volume
+// slider keep focus after a click, so they only keep their own keys.
+function shortcutsBlockedFor(target, key) {
+  if (!target.matches('input, select, textarea')) return false;
+  if (target === el.seek || target === el.volume) return SLIDER_KEYS.has(key);
+  return true;
+}
+
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input, select, textarea')) return;
+  if (shortcutsBlockedFor(e.target, e.key)) return;
   switch (e.key) {
     case ' ':        e.preventDefault(); el.playBtn.click(); break;
     case 'ArrowLeft':  seekTo(globalTime() - (e.shiftKey ? 300 : state.skipAmount)); break;
