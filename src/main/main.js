@@ -722,7 +722,7 @@ async function startAaxDecryptFlow() {
 
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Choose an Audible .aax file to decrypt',
-    defaultPath: firstExistingDir([...getAllowedRoots(), app.getPath('music')]),
+    defaultPath: await firstExistingDir([...getAllowedRoots(), app.getPath('music')]),
     properties: ['openFile'],
     filters: [{ name: 'Audible AAX', extensions: ['aax'] }],
   });
@@ -1639,7 +1639,7 @@ function registerIpc() {
   ipcMain.handle('library:addFolder', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       title: 'Choose your audiobook folder',
-      defaultPath: firstExistingDir([...getAllowedRoots(), app.getPath('music')]),
+      defaultPath: await firstExistingDir([...getAllowedRoots(), app.getPath('music')]),
       properties: ['openDirectory'],
     });
     if (result.canceled || !result.filePaths.length) return currentState();
@@ -2230,7 +2230,7 @@ function registerIpc() {
     const book = typeof bookId === 'string' ? libraryStore.getBook(bookId) : null;
     const result = await dialog.showOpenDialog(mainWindow, {
       title: 'Choose the matching ebook',
-      defaultPath: firstExistingDir([bookFolder(book), ...getAllowedRoots(), app.getPath('music')]),
+      defaultPath: await firstExistingDir([bookFolder(book), ...getAllowedRoots(), app.getPath('music')]),
       properties: ['openFile'],
       filters: [{ name: 'EPUB', extensions: ['epub'] }],
     });

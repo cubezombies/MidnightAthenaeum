@@ -283,18 +283,17 @@ code { background: var(--bg-elev-2); padding: 1px 5px; border-radius: 4px; font-
 }
 .shelf-btn .icon { width: 18px; height: 18px; vertical-align: 0; }
 .shelf-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.shelf-btn:disabled { opacity: .5; cursor: default; }
-.shelf-btn:disabled:hover { color: var(--muted); background: transparent; }
+.shelf-btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+.shelf-btn[aria-disabled="true"]:hover { color: var(--muted); background: transparent; }
 /* No scrollbar: the arrow buttons, the wheel and keyboard focus scroll the
    row, and the faded edge shows there is more. overflow stays auto so
    trackpads and focus-into-view still work. */
 .continue-row {
   display: flex; gap: 16px; overflow-x: auto; padding-bottom: 8px;
   scrollbar-width: none;
-  scroll-snap-type: x proximity;
 }
 .continue-row::-webkit-scrollbar { display: none; }
-.continue-row .card { width: 150px; flex-shrink: 0; scroll-snap-align: start; }
+.continue-row .card { width: 150px; flex-shrink: 0; }
 .continue-row.fade-end { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .continue-row.fade-start { mask-image: linear-gradient(to right, transparent, #000 48px); }
 .continue-row.fade-start.fade-end {

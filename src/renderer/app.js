@@ -1001,13 +1001,20 @@ function shelfOverflow() {
 function updateShelfNav() {
   const { overflows, atStart, atEnd } = shelfOverflow();
   el.continueNav.classList.toggle('hidden', !overflows);
-  el.continuePrev.disabled = !overflows || atStart;
-  el.continueNext.disabled = !overflows || atEnd;
+  // aria-disabled rather than disabled: a focused button that becomes
+  // disabled drops keyboard focus to <body> at the end of the row.
+  el.continuePrev.setAttribute('aria-disabled', String(!overflows || atStart));
+  el.continueNext.setAttribute('aria-disabled', String(!overflows || atEnd));
+  if (!overflows && el.continueNav.contains(document.activeElement)) {
+    el.continueRow.querySelector('.card')?.focus();
+  }
   el.continueRow.classList.toggle('fade-start', overflows && !atStart);
   el.continueRow.classList.toggle('fade-end', overflows && !atEnd);
 }
 
 function scrollShelf(direction) {
+  const btn = direction < 0 ? el.continuePrev : el.continueNext;
+  if (btn.getAttribute('aria-disabled') === 'true') return;
   const r = el.continueRow;
   const card = r.firstElementChild;
   const stride = card ? card.offsetWidth + (parseFloat(getComputedStyle(r).columnGap) || 0) : 0;
@@ -1023,7 +1030,7 @@ new ResizeObserver(updateShelfNav).observe(el.continueRow);
 // A vertical wheel scrolls the shelf sideways until it reaches the end in
 // that direction; from there the page scrolls as normal.
 el.continueRow.addEventListener('wheel', (e) => {
-  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
   const { overflows, atStart, atEnd } = shelfOverflow();
   if (!overflows || (e.deltaY > 0 && atEnd) || (e.deltaY < 0 && atStart)) return;
   el.continueRow.scrollLeft += e.deltaY;
