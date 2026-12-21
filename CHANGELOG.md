@@ -8,6 +8,8 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+## [0.24.2] - 2026-12-21
+
 ### Fixed
 - The file pickers for adding a library folder, pairing an ebook and
   decrypting an `.aax` file now open in your library (or the book's own
