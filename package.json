@@ -13,7 +13,8 @@
     "pack": "electron-builder --dir --win --x64",
     "dist": "electron-builder --win --x64",
     "test": "node --test test/*.test.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "e2e": "node scripts/e2e/run.cjs"
   },
   "license": "MIT",
   "engines": {
@@ -26,6 +27,7 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "jimp": "^2.3.1",
+    "playwright": "^1.66.1",
     "png-to-ico": "^3.0.2"
   },
   "dependencies": {

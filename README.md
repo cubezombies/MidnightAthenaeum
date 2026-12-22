@@ -229,6 +229,9 @@ Update checks only work in an installed copy; `npm start` explains that instead.
 | --- | --- |
 | `npm run dist` | Builds `dist\MidnightAthenaeum-Setup-<version>.exe`, the same way the release build does |
 | `npm run pack` | Builds an unpacked app in `dist\win-unpacked\` for a quick test |
+| `npm test` | Unit tests |
+| `npm run lint` | ESLint |
+| `npm run e2e` | End-to-end UI checks: the real renderer against a generated library, in headless Edge; screenshots go to `dist\e2e-shots\` |
 | `node scripts/test-unpack.cjs` | Builds that folder and launches it against the demo library as a regression check |
 | `node scripts/seed-demo-library.cjs [dir]` | Creates the made-up demo library used for screenshots |
 | `node prime.mjs "E:\Books"` | Scans a folder without opening the app (handy for a first big scan) |
