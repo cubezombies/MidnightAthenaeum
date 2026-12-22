@@ -1,0 +1,57 @@
+name: CI
+
+# Checks every pull request (Dependabot's included) and every push to main.
+# Runs on windows-latest, same as the release build, because the risky part
+# of most updates is the native modules (@vscode/sqlite3, whisper, ffmpeg)
+# under a new Electron ABI, which only a real packaged build exercises.
+# The job name "checks" is what branch protection requires.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          # Same as release.yml: Electron 43 needs Node >= 22.12. Node 22
+          # bundles npm 10, which is why lockfiles are made with npx npm@10.
+          node-version: 22
+          cache: npm
+
+      # Fails if package-lock.json is out of sync with package.json, the way
+      # broken Dependabot lockfiles here have (#26, #27).
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check (node --check)
+        run: node scripts/check-syntax.cjs
+
+      - name: Unit tests
+        run: npm test
+
+      # Unpacked build only (no installer, no publish). Rebuilds the native
+      # modules from source against the shipped Electron.
+      - name: Packaged build
+        run: npx electron-builder --dir --win --x64 --publish never
+
+      - name: Packaged smoke test
+        shell: bash
+        env:
+          ELECTRON_RUN_AS_NODE: "1"
+        run: '"dist/win-unpacked/Midnight Athenaeum.exe" scripts/ci-smoke.cjs dist/win-unpacked'
