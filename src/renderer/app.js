@@ -1724,6 +1724,7 @@ function updateFinishedButton(book) {
   el.finishedToggleBtn.textContent = finished ? 'Mark as not finished' : 'Mark as finished';
   el.finishedToggleBtn.setAttribute('aria-pressed', String(finished));
   updateBookPrimary();
+  if (state.current?.id === book.id) refreshChapterProgress();
 }
 
 /**
@@ -1853,6 +1854,7 @@ function renderChapters(book) {
     : book.chapters.map((ch, i) => ({ ch, i }));
 
   el.chapterCount.textContent = query ? `(${matches.length} of ${total})` : `(${total})`;
+  const listened = chaptersListened(book);
 
   if (!matches.length) {
     const li = document.createElement('li');
@@ -1879,6 +1881,12 @@ function renderChapters(book) {
     time.className = 'chapter-time';
     time.textContent = formatTime(ch.start);
 
+    // Shown only while the row has .done; display:none also hides the
+    // "Listened" text from screen readers until then.
+    const done = document.createElement('span');
+    done.className = 'chapter-done';
+    done.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg><span class="visually-hidden">Listened</span>';
+
     // Rare — only enhanced audiobooks with an embedded per-chapter artwork
     // track have this (see mp4-chapters.js's readChapterImages).
     if (ch.imageUrl) {
@@ -1886,10 +1894,11 @@ function renderChapters(book) {
       thumb.className = 'chapter-thumb';
       thumb.src = ch.imageUrl;
       thumb.alt = '';
-      li.append(num, thumb, title, time);
+      li.append(num, thumb, title, done, time);
     } else {
-      li.append(num, title, time);
+      li.append(num, title, done, time);
     }
+    li.classList.toggle('done', i < listened);
     li.addEventListener('click', () => {
       if (state.playing?.id !== book.id) loadIntoPlayer(book);
       seekTo(ch.start, { autoplay: true });
@@ -1901,6 +1910,38 @@ function renderChapters(book) {
   // re-render (e.g. from typing) rather than waiting for the next tick.
   const activeNode = el.chapterList.querySelector(`.chapter[data-index="${state.activeChapter}"]`);
   if (activeNode) activeNode.classList.add('active');
+  if (!query) updateChapterCount(book, listened);
+}
+
+/**
+ * How many chapters, from the start, count as listened: everything before
+ * the chapter the book is at (live position when it's the loaded book, else
+ * its saved progress), or all of them once the book is finished.
+ */
+function chaptersListened(book) {
+  const total = book?.chapters?.length ?? 0;
+  if (!total) return 0;
+  const saved = state.progress[book.id];
+  if (isFinished(saved)) return total;
+  const position = state.playing?.id === book.id ? globalTime() : (saved?.position ?? 0);
+  if (!(position > 0)) return 0;
+  return Math.max(0, chapterAt(book, position));
+}
+
+function updateChapterCount(book, listened) {
+  const total = book.chapters.length;
+  el.chapterCount.textContent = listened > 0 ? `(${listened} of ${total} listened)` : `(${total})`;
+}
+
+/** Re-mark listened chapters in the open book's list without re-rendering it. */
+function refreshChapterProgress() {
+  const book = state.current;
+  if (!book?.chapters?.length) return;
+  const listened = chaptersListened(book);
+  for (const node of el.chapterList.querySelectorAll('.chapter')) {
+    node.classList.toggle('done', Number(node.dataset.index) < listened);
+  }
+  if (!el.chapterSearch.value.trim()) updateChapterCount(book, listened);
 }
 
 /* ---------------- bookmarks ---------------- */
@@ -2059,6 +2100,7 @@ function highlightChapter(index) {
   for (const node of el.chapterList.querySelectorAll('.chapter')) {
     node.classList.toggle('active', Number(node.dataset.index) === index);
   }
+  refreshChapterProgress();
 }
 
 /* ---------------- bookmark clips: export & share cards ----------------
