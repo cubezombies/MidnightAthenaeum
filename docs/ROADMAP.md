@@ -1475,7 +1475,16 @@ not done, since it's a public post.
 Added 2026-09-24. The app's own code got plenty of verification this cycle;
 the gaps are in the machinery around it.
 
-### 1. CI on pull requests — **M**
+### 1. CI on pull requests — **M** — **Done** ✅ (2026-12-22)
+`.github/workflows/ci.yml` (job `checks`, windows-latest) runs on every pull
+request and push to main: `npm ci`, `scripts/check-syntax.cjs` (`node --check`
+over src/, scripts/, test/), `npm test`, an unpacked `electron-builder --dir`
+build, and `scripts/ci-smoke.cjs` run by the packaged exe as Node (sqlite3
+round-trip, ffmpeg runs from app.asar.unpacked, whisper addon loads,
+packaged parse-core reads tags and duration of a generated MP3). Lint (#3)
+and the Playwright e2e scenes (#4) are still to be added to it. Original
+notes:
+
 The only workflow is the tag-triggered release build, so pull requests —
 including Dependabot's — arrive with no checks at all (PRs #8/#9 showed
 "no checks"; each had to be tested by hand before merging). Add a
