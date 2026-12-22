@@ -1513,7 +1513,15 @@ automatically. Note the fork's `master` can't be synced with the default
 scope) — branching from the fork's own `master` works fine for manifest-only
 PRs.
 
-### 3. Permanent lint + code scanning — **S**
+### 3. Permanent lint + code scanning — **S** — **Done** ✅ (2026-12-22)
+`eslint.config.mjs` (ESLint 10 recommended, Node globals for main/scripts/
+tests, browser globals for the renderer, unused disable directives are
+errors) runs as `npm run lint` in CI. The 24 stale `global-require`/
+`no-await-in-loop` directives are gone; ESLint 10 also flagged two dead
+initial assignments (fixed) and an unused import in `prime.mjs`. CodeQL
+default setup is on for JavaScript/TypeScript and GitHub Actions. Original
+notes:
+
 Commit the ESLint flat config used in the 2026-09-24 pass (recommended rules,
 node globals for `src/main`/`scripts`, browser globals for the renderer) and
 run it in #1; drop the ~20 stale `eslint-disable` comments for rules that

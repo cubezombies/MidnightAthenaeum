@@ -20,7 +20,6 @@ const CLIENT_ID = process.env.DISCORD_CLIENT_ID || '';
 
 let RPC = null;
 try {
-  // eslint-disable-next-line global-require
   RPC = require('@xhayper/discord-rpc');
 } catch (err) {
   console.warn('[discord] @xhayper/discord-rpc not available:', err.message);

@@ -183,7 +183,6 @@ async function computeLevels(book) {
       ? WAVEFORM_POINTS
       : Math.max(startBucket + 1, Math.min(WAVEFORM_POINTS, Math.round((elapsed / total) * WAVEFORM_POINTS)));
 
-    // eslint-disable-next-line no-await-in-loop
     const sub = await decodeTrackLevels(track.filePath, track.duration, endBucket - startBucket);
     // Max, not overwrite: in a book of many very short tracks, the
     // at-least-one-bucket-per-track rule above can make neighbours share a

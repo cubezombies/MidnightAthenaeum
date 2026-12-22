@@ -196,7 +196,6 @@ async function main() {
 
     const coverFull = path.join(COVER_DIR, `${slug}.png`);
     const coverThumb = path.join(COVER_DIR, `${slug}-thumb.png`);
-    // eslint-disable-next-line no-await-in-loop
     await makeCover(b, Math.round(i * hueStep), coverFull, coverThumb);
 
     const chapterCount = Math.max(1, Math.round(duration / 1800)); // ~30 min/chapter
