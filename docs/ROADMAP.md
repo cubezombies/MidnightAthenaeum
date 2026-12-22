@@ -1519,7 +1519,9 @@ tests, browser globals for the renderer, unused disable directives are
 errors) runs as `npm run lint` in CI. The 24 stale `global-require`/
 `no-await-in-loop` directives are gone; ESLint 10 also flagged two dead
 initial assignments (fixed) and an unused import in `prime.mjs`. CodeQL
-default setup is on for JavaScript/TypeScript and GitHub Actions. Original
+runs from `.github/workflows/codeql.yml` (JavaScript/TypeScript and GitHub
+Actions, security-extended) on pull requests, main and weekly; default
+setup only scanned main, so it was switched off. Original
 notes:
 
 Commit the ESLint flat config used in the 2026-09-24 pass (recommended rules,
