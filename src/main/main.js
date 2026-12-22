@@ -12,6 +12,7 @@ const {
   REORG_ID_MAP_FILE, EBOOK_PAIRING_FILE, ACTIVITY_FILE, AAX_ACTIVATION_FILE, AUDIBLE_SOURCES_FILE,
   AAX_OFFERED_FILE, SCAN_STATE_FILE, SESSION_FILE, setDataLocation, clearDataLocation,
 } = require('./paths');
+const { isBookId, isCoverId } = require('./ids');
 const { isFinishedByPosition } = require('./finished');
 
 // Diagnostic-only, opt-in: a real user's machine (and this dev sandbox,
@@ -377,6 +378,9 @@ function localDateKey(date = new Date()) {
 
 /** Books carry absolute paths; the renderer only ever sees ab-media:// URLs. */
 function onlineCoverPath(bookId) {
+  // bookId reaches here from IPC; refuse anything that isn't a real id so it
+  // can't name a file outside the cache (callers catch or pre-check).
+  if (!isBookId(bookId)) throw new Error('Invalid book id');
   return path.join(ONLINE_COVER_CACHE, `${bookId}.jpg`);
 }
 
@@ -2052,7 +2056,8 @@ function registerIpc() {
    */
   ipcMain.handle('metadata:apply', async (_event, payload) => {
     const { bookId, title, author, description, coverId, source, sourceKey } = payload ?? {};
-    if (typeof bookId !== 'string' || !bookId) return { book: null };
+    if (!isBookId(bookId) || !clientBookById(bookId)) return { book: null };
+    if (coverId != null && !isCoverId(coverId)) return { book: null };
 
     let hasCover = false;
     if (coverId) {
