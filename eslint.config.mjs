@@ -20,6 +20,12 @@ export default [
     languageOptions: { sourceType: 'script', ecmaVersion: 2024, globals: { ...globals.browser } },
   },
   {
+    // Callbacks passed to page.evaluate run in the renderer, against its globals.
+    files: ['scripts/e2e/scenes/**/*.cjs'],
+    languageOptions: { globals: { ...globals.browser } },
+    rules: { 'no-undef': 'off' },
+  },
+  {
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: { 'no-empty': ['error', { allowEmptyCatch: true }] },
   },

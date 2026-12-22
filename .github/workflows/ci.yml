@@ -48,6 +48,19 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Real renderer + stubbed preload API + synthetic library, in headless
+      # Edge (preinstalled on windows-latest). See scripts/e2e/run.cjs.
+      - name: End-to-end UI checks
+        run: npm run e2e
+
+      - name: Upload e2e screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-shots
+          path: dist/e2e-shots
+          if-no-files-found: ignore
+
       # Unpacked build only (no installer, no publish). Rebuilds the native
       # modules from source against the shipped Electron.
       - name: Packaged build

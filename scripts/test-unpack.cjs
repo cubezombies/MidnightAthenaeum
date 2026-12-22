@@ -22,7 +22,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync, spawn } = require('node:child_process');
-const { chromium } = require('D:\\npm\\cache\\_npx\\e41f203b7505f1fb\\node_modules\\playwright');
+const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
 const UNPACKED_DIR = path.join(ROOT, 'dist', 'win-unpacked');

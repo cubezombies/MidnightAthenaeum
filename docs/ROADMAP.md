@@ -1528,7 +1528,16 @@ run it in #1; drop the ~20 stale `eslint-disable` comments for rules that
 config doesn't enable. Enable CodeQL's default setup for JavaScript (free for
 public repos) — the one security feed not currently on.
 
-### 4. Keep the end-to-end checks — **M**
+### 4. Keep the end-to-end checks — **M** — **Partly done** (2026-12-22)
+`scripts/e2e/` (`npm run e2e`, run in CI) holds the renderer scenes from the
+v0.24–v0.25 work: Continue shelf, shortcuts after seek/volume, chapter
+progress (37 checks). It serves the real renderer, stubs the preload API and
+generates a synthetic 40-book library plus an ffmpeg tone file, so no real
+library data is involved. Playwright is now a devDependency, so
+`scripts/test-unpack.cjs` loads it normally. Still missing: the v0.22–v0.23
+scripts that drove the real app (read problems, scan cancel, deep scan,
+unclean exits, waveform); they were never kept. Original notes:
+
 Every feature in v0.22–v0.23 was verified by Playwright-over-CDP scripts
 driving the real app (read-problems + retry against an ACL-denied file, scan
 cancel against the real library, weekly deep scan with a backdated clock,
