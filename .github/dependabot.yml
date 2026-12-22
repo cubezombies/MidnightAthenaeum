@@ -18,6 +18,11 @@ updates:
       # would invite merging that without doing any of that.
       - dependency-name: "electron"
         update-types: ["version-update:semver-major"]
+      # music-metadata 12.x under-reports some MP3 durations by up to 95%
+      # (its full-file frame count stops early) and parses MP3s several
+      # times slower; see PR #28. Skip 12.x only, so a 13.x still shows up.
+      - dependency-name: "music-metadata"
+        versions: ["12.x"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
