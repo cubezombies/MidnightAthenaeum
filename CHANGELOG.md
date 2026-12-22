@@ -8,6 +8,12 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+### Fixed
+- Ebook titles and chapter names that contain escaped text such as `&amp;lt;`
+  now show it as written, instead of being decoded twice. A malformed
+  character reference in an ebook no longer stops its table of contents
+  from loading.
+
 ## [0.25.0] - 2026-12-21
 
 ### Added
