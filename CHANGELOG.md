@@ -8,6 +8,8 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-21
+
 ### Added
 - The chapter list shows how far through a book you are: chapters you've
   already listened to are dimmed and ticked, and the count reads, for
