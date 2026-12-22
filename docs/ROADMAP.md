@@ -1590,7 +1590,7 @@ any `.m4b` with metadata, truncate its last few bytes).
 
 ## New candidates (2026-09-24 review)
 
-Grounded in a pass over the current code. #1 and #2 have shipped; the rest aren't started.
+Grounded in a pass over the current code. #1, #2 and #4 have shipped; the rest aren't started.
 
 ### 1. File pickers open in Downloads — **shipped** ✅
 Electron 43 defaults dialogs to Downloads, and three pickers still set no
@@ -1612,7 +1612,7 @@ book). Queueing the books on the Continue-listening shelf in the background,
 at idle, would mean the books you're most likely to resume already have one.
 `waveform.js`'s one-at-a-time queue already provides the throttling.
 
-### 4. Chapter progress in the chapter list — **S**
+### 4. Chapter progress in the chapter list — **shipped** ✅
 The chapter list highlights the current chapter but doesn't distinguish
 chapters already listened to. Dim / tick everything before the saved
 position; for long books (*Wind and Truth*'s 212 chapters) it shows at a

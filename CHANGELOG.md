@@ -8,6 +8,15 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+### Added
+- The chapter list shows how far through a book you are: chapters you've
+  already listened to are dimmed and ticked, and the count reads, for
+  example, "(40 of 212 listened)". A finished book shows every chapter
+  ticked.
+
+### Changed
+- Electron 43.10.1 (from 43.8.12).
+
 ## [0.24.2] - 2026-12-21
 
 ### Fixed
