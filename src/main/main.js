@@ -794,7 +794,6 @@ async function maybeOfferAaxDecrypt(dirs) {
   if (response !== 0) return;
 
   for (const aaxPath of aaxFiles) {
-    // eslint-disable-next-line no-await-in-loop
     await decryptOneAaxFile(aaxPath, activationBytes);
   }
 }
@@ -1297,7 +1296,6 @@ function runPairingFill() {
   pairingFillPromise = (async () => {
     for (const book of unchecked) {
       if (token.cancelled) break;
-      // eslint-disable-next-line no-await-in-loop
       const result = await ebookPairing.findPairing(book);
       if (!writePairingResult(book.id, result)) continue;
       done += 1;
@@ -1360,7 +1358,6 @@ function runThumbnailFill() {
   thumbnailFillPromise = (async () => {
     for (const book of pending) {
       if (token.cancelled) break;
-      // eslint-disable-next-line no-await-in-loop
       const coverThumb = await library.generateCoverThumb(book.id, book.cover);
       if (!coverThumb || !writeDetailUpdate({ ...book, coverThumb })) continue;
       done += 1;
@@ -2493,7 +2490,7 @@ function registerIpc() {
       (p) => mainWindow?.webContents.send('reorganize:progress', p),
     );
 
-    let idMap = {};
+    let idMap;
     try {
       idMap = JSON.parse(fs.readFileSync(REORG_ID_MAP_FILE, 'utf8'));
     } catch {

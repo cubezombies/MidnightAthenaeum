@@ -2,7 +2,7 @@
   "name": "midnight-athenaeum",
   "productName": "Midnight Athenaeum",
   "version": "0.25.0",
-  "description": "Midnight Athenaeum \u2014 a desktop audiobook player with m4b chapter support and a sleep timer",
+  "description": "Midnight Athenaeum — a desktop audiobook player with m4b chapter support and a sleep timer",
   "main": "src/main/main.js",
   "author": "cubezombies",
   "scripts": {
@@ -12,15 +12,19 @@
     "media-icons": "node scripts/make-media-icons.cjs",
     "pack": "electron-builder --dir --win --x64",
     "dist": "electron-builder --win --x64",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "lint": "eslint ."
   },
   "license": "MIT",
   "engines": {
     "node": ">=22.12.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "electron": "^43.10.1",
     "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "jimp": "^2.3.1",
     "png-to-ico": "^3.0.2"
   },
@@ -65,7 +69,7 @@
   "build": {
     "appId": "com.cubezombies.midnightathenaeum",
     "productName": "Midnight Athenaeum",
-    "copyright": "Copyright \u00a9 2026 cubezombies",
+    "copyright": "Copyright © 2026 cubezombies",
     "asar": true,
     "directories": {
       "output": "dist",

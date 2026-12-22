@@ -95,7 +95,6 @@ async function findCandidates(sourceDir) {
 
   const found = [];
   for (const dir of dirs) {
-    // eslint-disable-next-line no-await-in-loop
     for (const file of await listEpubFiles(dir)) found.push(file);
   }
   return [...new Set(found)];

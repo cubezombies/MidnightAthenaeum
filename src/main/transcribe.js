@@ -37,7 +37,6 @@ const { ffmpegPath } = require('./ffmpeg-path');
 
 let whisperTranscribe = null;
 try {
-  // eslint-disable-next-line global-require
   ({ transcribe: whisperTranscribe } = require('@kutalia/whisper-node-addon'));
 } catch (err) {
   console.warn('[transcribe] native dependencies not available:', err.message);
@@ -177,7 +176,6 @@ async function transcribeBook(book, onProgress) {
 
       const trackOffset = elapsed;
       const trackShare = (track.duration || 0) / totalDuration;
-      // eslint-disable-next-line no-await-in-loop
       const result = await whisperTranscribe({
         fname_inp: wavPath,
         model: MODEL_PATH,

@@ -119,15 +119,18 @@ function stripTags(s) {
   return s.replace(/<[^>]*>/g, ' ');
 }
 
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+// One pass, so an escaped entity ("&amp;lt;") decodes to literal text ("&lt;")
+// instead of being decoded twice. Unknown names and invalid code points are
+// left as written.
 function decodeEntities(s) {
   return s
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
+    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (m, hex, dec, name) => {
+      if (name) return NAMED_ENTITIES[name] ?? m;
+      const cp = hex ? parseInt(hex, 16) : parseInt(dec, 10);
+      return cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    })
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -339,4 +342,4 @@ async function readEpubSpineHtml(filePath, spineHref) {
   return html;
 }
 
-module.exports = { readEpubToc, readEpubSpineHtml };
+module.exports = { readEpubToc, readEpubSpineHtml, decodeEntities };

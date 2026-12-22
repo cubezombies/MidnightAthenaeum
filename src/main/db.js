@@ -183,11 +183,9 @@ async function migrateFromJson(db, jsonFile) {
   await run(db, 'BEGIN');
   try {
     for (const folder of folders) {
-      // eslint-disable-next-line no-await-in-loop
       await run(db, 'INSERT OR IGNORE INTO folders (path) VALUES (?)', [folder]);
     }
     for (const book of books) {
-      // eslint-disable-next-line no-await-in-loop
       await run(db, UPSERT_SQL, bookToParams(book));
     }
     await run(db, 'COMMIT');
@@ -369,11 +367,9 @@ class LibraryDb {
 
   async #persistFolders(added, removed) {
     for (const folder of added) {
-      // eslint-disable-next-line no-await-in-loop
       await run(this.#db, 'INSERT OR IGNORE INTO folders (path) VALUES (?)', [folder]);
     }
     for (const folder of removed) {
-      // eslint-disable-next-line no-await-in-loop
       await run(this.#db, 'DELETE FROM folders WHERE path = ?', [folder]);
     }
   }
@@ -382,11 +378,9 @@ class LibraryDb {
     await run(this.#db, 'BEGIN');
     try {
       for (const book of changed) {
-        // eslint-disable-next-line no-await-in-loop
         await run(this.#db, UPSERT_SQL, bookToParams(book));
       }
       for (const id of removed) {
-        // eslint-disable-next-line no-await-in-loop
         await run(this.#db, 'DELETE FROM books WHERE id = ?', [id]);
       }
       await run(this.#db, 'COMMIT');

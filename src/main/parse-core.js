@@ -21,7 +21,6 @@ const THUMB_QUALITY = 82;
 // only thumbnail generation actually needs Electron.
 function getNativeImage() {
   try {
-    // eslint-disable-next-line global-require
     return require('electron').nativeImage ?? null;
   } catch {
     return null;
@@ -293,7 +292,6 @@ async function statFiles(files) {
   const stats = [];
   for (const filePath of files) {
     try {
-      // eslint-disable-next-line no-await-in-loop
       const s = await fsp.stat(filePath);
       stats.push({ filePath, mtimeMs: s.mtimeMs, size: s.size });
     } catch {

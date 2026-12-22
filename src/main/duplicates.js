@@ -139,7 +139,6 @@ async function trashBookFiles(book, { epubPath, exclusiveDir } = {}) {
     results = [];
     for (const track of book.tracks) {
       try {
-        // eslint-disable-next-line no-await-in-loop
         await shell.trashItem(track.filePath);
         results.push({ filePath: track.filePath, ok: true });
       } catch (err) {

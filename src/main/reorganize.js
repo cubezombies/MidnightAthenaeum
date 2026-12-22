@@ -36,6 +36,8 @@ const path = require('node:path');
 const { REORG_JOURNAL_FILE } = require('./paths');
 const { buildFolderOwnershipIndex, ownsFolderExclusively } = require('./group');
 
+// Control characters are illegal in Windows filenames, so matching them is the point.
+// eslint-disable-next-line no-control-regex
 const ILLEGAL_WIN_CHARS = /[<>:"/\\|?*\x00-\x1f]/g;
 
 function sanitizeName(name) {
@@ -200,9 +202,7 @@ async function executeMove(move) {
       for (let i = 0; i < move.fromFiles.length; i++) {
         const from = move.fromFiles[i];
         const to = move.toFiles[i];
-        // eslint-disable-next-line no-await-in-loop
         await fsp.mkdir(path.dirname(to), { recursive: true });
-        // eslint-disable-next-line no-await-in-loop
         await moveOne(from, to);
         record({ type: 'file', from, to });
       }
@@ -211,7 +211,6 @@ async function executeMove(move) {
     const notRestored = [];
     for (const entry of [...entries].reverse()) {
       try {
-        // eslint-disable-next-line no-await-in-loop
         await moveOne(entry.to, entry.from);
       } catch {
         notRestored.push(entry);
@@ -308,7 +307,6 @@ async function executePlan(plan, onProgress) {
     for (const move of plan.moves) {
       if (cancelled) break;
       try {
-        // eslint-disable-next-line no-await-in-loop
         await executeMove(move); // journals as it goes; rolls itself back on failure
         const newPaths = remapTrackPaths(move);
         pathUpdates[move.bookId] = { sourceDir: move.toDir, trackPaths: newPaths };
@@ -344,7 +342,6 @@ async function undoLastReorganization(onProgress) {
   let done = 0;
   for (const entry of reversed) {
     try {
-      // eslint-disable-next-line no-await-in-loop
       await moveOne(entry.to, entry.from);
       restored.push(entry);
     } catch (err) {

@@ -125,7 +125,6 @@ async function* walkForAax(dir, depth = 0) {
 async function findUndecryptedAaxFiles(dirs) {
   const found = [];
   for (const dir of dirs) {
-    // eslint-disable-next-line no-await-in-loop
     for await (const aaxPath of walkForAax(dir)) {
       const m4bPath = path.join(path.dirname(aaxPath), `${path.basename(aaxPath, path.extname(aaxPath))}.m4b`);
       if (!fs.existsSync(m4bPath)) found.push(aaxPath);

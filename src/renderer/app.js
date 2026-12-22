@@ -214,7 +214,7 @@ const state = {
   readAlongHtmlCache: new Map(), // "bookId::spineHref" -> html string
 };
 
-let gridResizeObserver = null;
+let gridResizeObserver;
 let gridResizeDebounce = null;
 let gridScrollScheduled = false;
 // Sustained-choppiness tracking during active scrolling -- see the scroll

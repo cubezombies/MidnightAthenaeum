@@ -42,6 +42,9 @@ jobs:
       - name: Syntax check (node --check)
         run: node scripts/check-syntax.cjs
 
+      - name: Lint (ESLint)
+        run: npm run lint
+
       - name: Unit tests
         run: npm test
 

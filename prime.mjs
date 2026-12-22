@@ -2,7 +2,6 @@
 // on startup, so the first launch isn't a 10-minute wait.
 import { createRequire } from 'node:module';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
-import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { scanLibrary, fillBookDetails } = require('./src/main/library.js');
