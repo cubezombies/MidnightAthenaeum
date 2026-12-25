@@ -81,7 +81,7 @@ const el = {
   toast: $('toast'), toastMsg: $('toastMsg'), toastUndo: $('toastUndo'),
   dropOverlay: $('dropOverlay'),
   bookmarkBtn: $('bookmarkBtn'), bookmarkHereBtn: $('bookmarkHereBtn'),
-  bookmarkList: $('bookmarkList'), bookmarkCount: $('bookmarkCount'),
+  bookmarkList: $('bookmarkList'), bookmarkCount: $('bookmarkCount'), bookmarkExportBtn: $('bookmarkExportBtn'),
   player: $('player'), audio: $('audio'), playBtn: $('playBtn'), playIcon: $('playIcon'), seek: $('seek'),
   seekWrap: $('seekWrap'), seekWaveform: $('seekWaveform'), seekPreview: $('seekPreview'),
   timeCurrent: $('timeCurrent'), timeTotal: $('timeTotal'),
@@ -1954,6 +1954,8 @@ function renderBookmarks(book) {
   const list = bookmarksFor(book.id);
   el.bookmarkList.replaceChildren();
   el.bookmarkCount.textContent = list.length ? `(${list.length})` : '';
+  // The automatic "Last stop" isn't exported, so on its own there's nothing to save.
+  el.bookmarkExportBtn.classList.toggle('hidden', !list.some((bm) => !bm.auto));
 
   if (!list.length) {
     const li = document.createElement('li');
@@ -3772,6 +3774,17 @@ el.main.addEventListener('scroll', closeCardContextMenu);
 
 el.bookmarkBtn.addEventListener('click', () => addBookmark());
 el.bookmarkHereBtn.addEventListener('click', () => addBookmark());
+el.bookmarkExportBtn.addEventListener('click', async () => {
+  if (!state.current) return;
+  el.bookmarkExportBtn.disabled = true;
+  try {
+    const result = await window.api.exportBookmarks(state.current.id);
+    if (result.canceled) return;
+    showToast(result.ok ? `Bookmarks saved to ${result.path}` : result.error || 'Could not export the bookmarks.');
+  } finally {
+    el.bookmarkExportBtn.disabled = false;
+  }
+});
 
 /* ----------------
  * Online metadata lookup (Open Library) — opt-in, user-initiated only.

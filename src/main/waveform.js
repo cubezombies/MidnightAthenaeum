@@ -8,7 +8,9 @@
  * directly, so there's nothing to duplicate.
  *
  * Generated lazily, once per book, the first time it's opened (see
- * openBook()/waveform:ensure in main.js) -- not eagerly for the whole
+ * openBook()/waveform:ensure in main.js) or, for books on the Continue-
+ * listening shelf, while the computer is idle (waveform-prefetch.js) -- not
+ * eagerly for the whole
  * library during a scan, which would mean fully decoding the audio of every
  * book up front. That class of work is exactly what docs/ROADMAP.md's
  * worker-thread section flags as "genuinely CPU-bound" and worth keeping
@@ -28,6 +30,7 @@
 
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
@@ -120,7 +123,7 @@ function renameWaveform(oldId, newId) {
  * timeline) combined with the fixed decode rate, rather than from the
  * eventual total sample count -- which isn't known until the stream ends.
  */
-function decodeTrackLevels(filePath, duration, nBuckets) {
+function decodeTrackLevels(filePath, duration, nBuckets, job) {
   return new Promise((resolve, reject) => {
     if (nBuckets <= 0) { resolve(new Uint8Array(0)); return; }
 
@@ -135,6 +138,14 @@ function decodeTrackLevels(filePath, duration, nBuckets) {
       '-ar', String(DECODE_RATE), '-ac', '1', '-f', 's16le', '-acodec', 'pcm_s16le',
       'pipe:1',
     ], { windowsHide: true });
+    job.proc = proc;
+    if (job.background && proc.pid) {
+      try {
+        os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        // Already exited, or not permitted: it just runs at normal priority.
+      }
+    }
 
     let stderr = '';
     proc.stdout.on('data', (chunk) => {
@@ -166,12 +177,13 @@ function decodeTrackLevels(filePath, duration, nBuckets) {
   });
 }
 
-async function computeLevels(book) {
+async function computeLevels(book, job) {
   const total = book.tracks.reduce((sum, t) => sum + (t.duration || 0), 0) || 1;
   const levels = new Uint8Array(WAVEFORM_POINTS);
   let elapsed = 0;
 
   for (let i = 0; i < book.tracks.length; i++) {
+    if (job.cancelled) throw new Error('cancelled');
     const track = book.tracks[i];
     const isLast = i === book.tracks.length - 1;
     const startBucket = Math.min(WAVEFORM_POINTS - 1, Math.floor((elapsed / total) * WAVEFORM_POINTS));
@@ -183,7 +195,7 @@ async function computeLevels(book) {
       ? WAVEFORM_POINTS
       : Math.max(startBucket + 1, Math.min(WAVEFORM_POINTS, Math.round((elapsed / total) * WAVEFORM_POINTS)));
 
-    const sub = await decodeTrackLevels(track.filePath, track.duration, endBucket - startBucket);
+    const sub = await decodeTrackLevels(track.filePath, track.duration, endBucket - startBucket, job);
     // Max, not overwrite: in a book of many very short tracks, the
     // at-least-one-bucket-per-track rule above can make neighbours share a
     // bucket, and the louder one is the more useful thing to show.
@@ -200,9 +212,10 @@ async function computeLevels(book) {
 // same resources for no benefit. Requests for other books queue (deduped by
 // id) rather than being dropped, so a user browsing through several books in
 // a row still gets a waveform for each eventually, in the order they were
-// opened.
-let currentJob = null; // { bookId }
-const queue = []; // { book, onDone }, deduped by book id
+// opened. A background job (see waveform-prefetch.js) gives way to any request
+// that isn't one: a long book can take minutes, and someone is waiting.
+let currentJob = null; // { bookId, background, cancelled, proc, done }
+const queue = []; // { book, onDone, background }, deduped by book id
 
 function isGenerating(bookId) {
   return currentJob?.bookId === bookId;
@@ -214,18 +227,19 @@ function isQueued(bookId) {
 
 function processQueue() {
   if (currentJob || !queue.length) return;
-  const { book, onDone } = queue.shift();
-  currentJob = { bookId: book.id };
+  const { book, onDone, background } = queue.shift();
+  const job = { bookId: book.id, background, cancelled: false, proc: null, done: null };
+  currentJob = job;
 
-  computeLevels(book)
+  job.done = computeLevels(book, job)
     .then(async (levels) => {
       await fsp.mkdir(WAVEFORM_CACHE, { recursive: true });
       await fsp.writeFile(waveformPath(book.id), Buffer.from(levels));
       onDone?.(book.id, true);
     })
     .catch((err) => {
-      console.warn(`[waveform] generation failed for ${book.id}: ${err.message}`);
-      onDone?.(book.id, false);
+      if (!job.cancelled) console.warn(`[waveform] generation failed for ${book.id}: ${err.message}`);
+      onDone?.(book.id, false, job.cancelled);
     })
     .finally(() => {
       currentJob = null;
@@ -234,14 +248,40 @@ function processQueue() {
 }
 
 /**
- * Queues a book for background waveform generation, unless it's already
- * cached, already running, or already queued. `onDone(bookId, ok)` fires
- * once this specific book's job finishes (or fails). Returns whether a new
- * job was actually queued.
+ * Stops background generation, running or queued, and resolves once ffmpeg has
+ * let go of the book's file. Windows won't move or delete a file that's open,
+ * so anything about to do that to a book the user may never have opened this
+ * session has to wait for this first. Jobs the user asked for are left alone.
  */
-function requestWaveform(book, onDone) {
-  if (!isAvailable() || hasWaveform(book.id) || isGenerating(book.id) || isQueued(book.id)) return false;
-  queue.push({ book, onDone });
+async function cancelBackground() {
+  for (let i = queue.length - 1; i >= 0; i -= 1) {
+    if (!queue[i].background) continue;
+    const [entry] = queue.splice(i, 1);
+    entry.onDone?.(entry.book.id, false, true);
+  }
+  const job = currentJob;
+  if (!job?.background) return;
+  job.cancelled = true;
+  job.proc?.kill();
+  await job.done;
+}
+
+/**
+ * Queues a book for waveform generation, unless it's already cached, already
+ * running, or already queued. `onDone(bookId, ok, cancelled)` fires once this
+ * specific book's job finishes, fails, or is cancelled (only ever a
+ * `background` one). Returns whether a new job was actually queued.
+ */
+function requestWaveform(book, onDone, { background = false } = {}) {
+  if (!isAvailable() || hasWaveform(book.id)) return false;
+  if (!background) {
+    // Now wanted by the user: keep a background job for this very book, but
+    // protect it from being cancelled; stop one for any other book.
+    if (isGenerating(book.id) && !currentJob.cancelled) currentJob.background = false;
+    else cancelBackground();
+  }
+  if ((isGenerating(book.id) && !currentJob.cancelled) || isQueued(book.id)) return false;
+  queue.push({ book, onDone, background });
   processQueue();
   return true;
 }
@@ -254,5 +294,6 @@ module.exports = {
   deleteWaveform,
   renameWaveform,
   requestWaveform,
+  cancelBackground,
   isGenerating,
 };

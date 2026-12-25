@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, powerMonitor, shell } = require('electron');
 
 const {
   USER_DATA, LIBRARY_FILE, LIBRARY_DB_FILE, PROGRESS_FILE, BOOKMARKS_FILE, NORMALIZATION_FILE,
@@ -225,6 +225,8 @@ const taskbar = require('./taskbar');
 const discord = require('./discord-presence');
 const transcriber = require('./transcribe');
 const waveformGen = require('./waveform');
+const { createPrefetcher } = require('./waveform-prefetch');
+const bookmarkExport = require('./bookmark-export');
 const duplicates = require('./duplicates');
 const reorganizer = require('./reorganize');
 const epub = require('./epub');
@@ -339,6 +341,34 @@ function refreshJumpList() {
 function getAllowedRoots() {
   return libraryStore.get().folders ?? [];
 }
+
+/** onDone for waveformGen.requestWaveform(): hands the renderer the finished waveform. */
+function pushWaveform(bookId, ok) {
+  if (!ok) return;
+  const book = libraryStore.get().books.find((b) => b.id === bookId);
+  if (book) mainWindow?.webContents.send('library:booksUpdated', [toClientBook(book)]);
+}
+
+// Waveforms for the Continue-listening shelf, made while nobody is at the
+// computer (see waveform-prefetch.js). Playback doesn't count as busy: it
+// barely touches the drive, and "listening, hands off the keyboard" is when
+// this app is usually open.
+const PREFETCH_CHECK_MS = 30_000;
+const PREFETCH_IDLE_SECONDS = 60;
+const waveformPrefetcher = createPrefetcher({
+  getBooks: () => libraryStore.get().books,
+  getProgress: () => progressStore.get(),
+  hasWaveform: waveformGen.hasWaveform,
+  isIdle: () => !appQuitting && !scanning
+    && !detailFillRunning && !pairingFillRunning && !thumbnailFillRunning
+    && !reorganizer.isRunning() && !transcriber.anyTranscribing() && !clip.isExporting()
+    && !powerMonitor.isOnBatteryPower()
+    && powerMonitor.getSystemIdleTime() >= PREFETCH_IDLE_SECONDS,
+  request: (book, onDone) => waveformGen.requestWaveform(book, (id, ok, cancelled) => {
+    pushWaveform(id, ok);
+    onDone(id, ok, cancelled);
+  }, { background: true }),
+});
 
 /**
  * Path-boundary-safe "is this book under this library folder" check. A naive
@@ -1007,6 +1037,7 @@ async function changeDataLocation() {
   if (response !== 1) return;
 
   if (!hasExistingData) {
+    await waveformGen.cancelBackground();
     progressStore.flushSync();
     bookmarksStore.flushSync();
     normalizationStore.flushSync();
@@ -1446,6 +1477,7 @@ async function runScanBody({ deep = false, explicit = false }, cancelToken) {
   await stopDetailFill(); // phase 2 must fully quiesce before we read the cache snapshot below
   await stopPairingFill();
   await stopThumbnailFill();
+  await waveformGen.cancelBackground();
   const state = libraryStore.get();
   if (!state.folders.length) {
     libraryStore.set({ ...state, books: [] });
@@ -1956,6 +1988,31 @@ function registerIpc() {
     return map;
   });
 
+  /** Saves one book's bookmarks and notes as Markdown or CSV, whichever type is picked in the dialog. */
+  ipcMain.handle('bookmarks:export', async (_event, bookId) => {
+    const raw = typeof bookId === 'string' ? libraryStore.getBook(bookId) : null;
+    if (!raw) return { ok: false, error: 'Book not found.' };
+    const bookmarks = bookmarksStore.get()[bookId];
+    if (!bookmarkExport.exportable(bookmarks).length) return { ok: false, error: 'This book has no bookmarks to export.' };
+
+    const override = metadataStore.get()[bookId];
+    const book = { title: override?.title || raw.title, author: override?.author || raw.author, chapters: raw.chapters };
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export bookmarks & notes',
+      defaultPath: path.join(app.getPath('documents'), `${reorganizer.sanitizeName(`${book.title} - bookmarks`)}.md`),
+      filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'CSV (spreadsheet)', extensions: ['csv'] }],
+    });
+    if (canceled || !filePath) return { ok: false, canceled: true };
+
+    const toText = path.extname(filePath).toLowerCase() === '.csv' ? bookmarkExport.toCsv : bookmarkExport.toMarkdown;
+    try {
+      await fsp.writeFile(filePath, toText(book, bookmarks), 'utf8');
+      return { ok: true, path: filePath };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   /**
    * Exports a whole-book-seconds span around a bookmark as an mp3, via
    * clip.js/ffmpeg. Renderer-triggered (a button on the bookmark row), so
@@ -2169,11 +2226,7 @@ function registerIpc() {
     const raw = libraryStore.get().books.find((b) => b.id === bookId);
     if (!raw) return { ok: false, ready: false };
 
-    waveformGen.requestWaveform(raw, (id, ok) => {
-      if (!ok) return;
-      const book = libraryStore.get().books.find((b) => b.id === id);
-      if (book) mainWindow?.webContents.send('library:booksUpdated', [toClientBook(book)]);
-    });
+    waveformGen.requestWaveform(raw, pushWaveform);
     return { ok: true, ready: false };
   });
 
@@ -2308,6 +2361,7 @@ function registerIpc() {
    */
   ipcMain.handle('duplicates:remove', async (_event, bookId) => {
     if (typeof bookId !== 'string') return { ok: false, error: 'Invalid book.' };
+    await waveformGen.cancelBackground(); // it may have this book's file open
     const state = libraryStore.get();
     const book = state.books.find((b) => b.id === bookId);
     if (!book) return { ok: false, error: 'Book not found.' };
@@ -2355,6 +2409,7 @@ function registerIpc() {
 
   ipcMain.handle('library:deleteBook', async (_event, { bookId, deleteFiles } = {}) => {
     if (typeof bookId !== 'string') return { ok: false, error: 'Invalid book.' };
+    await waveformGen.cancelBackground(); // it may have this book's file open
     const state = libraryStore.get();
     const book = state.books.find((b) => b.id === bookId);
     if (!book) return { ok: false, error: 'Book not found.' };
@@ -2432,6 +2487,9 @@ function registerIpc() {
    * path-derived ids — see newBookId/remapIdKeyedStores above.
    */
   ipcMain.handle('reorganize:execute', async () => {
+    // Before the isRunning() guard, not after: nothing may await between that
+    // check and executePlan(), or two calls could both pass it.
+    await waveformGen.cancelBackground();
     if (!pendingReorgPlan) return { ok: false, error: 'No plan to execute — preview first.' };
     if (reorganizer.isRunning()) return { ok: false, error: 'A reorganization is already running.' };
 
@@ -2489,6 +2547,7 @@ function registerIpc() {
    * is a rare, explicit action where a one-time re-tag is an acceptable cost.
    */
   ipcMain.handle('reorganize:undo', async () => {
+    await waveformGen.cancelBackground(); // before the guard, as in reorganize:execute
     if (reorganizer.isRunning()) return { ok: false, error: 'A reorganization is currently running.' };
 
     const result = await reorganizer.undoLastReorganization(
@@ -2689,6 +2748,8 @@ app.whenReady().then(async () => {
   // re-tagged in place outside the app still converges without the user
   // needing to know that only File > Rescan library would catch it.
   if (libraryStore.get().folders.length) runScan({ deep: deepScanDue() });
+
+  setInterval(() => waveformPrefetcher.tick(), PREFETCH_CHECK_MS);
 });
 
 // A jump-list click while the app is already running lands here instead of
@@ -2716,6 +2777,7 @@ app.on('before-quit', (event) => {
   appQuitting = true;
   if (readyToQuit) return;
   event.preventDefault();
+  waveformGen.cancelBackground();
   libraryStore.close().catch((err) => {
     console.error('[db] close on quit failed:', err.message);
   }).finally(() => {

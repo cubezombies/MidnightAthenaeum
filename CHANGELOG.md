@@ -8,6 +8,15 @@ what the in-app "Check for Updates" screen shows) — see
 
 ## [Unreleased]
 
+### Added
+- **Export bookmarks and notes.** A book's Bookmarks section has an
+  **Export…** button that saves its bookmarks and notes as Markdown, or as
+  CSV for a spreadsheet. The automatic "Last stop" marker is left out.
+- Waveforms for the books under Continue listening are now prepared while
+  you're away from the computer, so the seek bar already has one when you
+  resume. It runs one book at a time at low priority, never on battery, and
+  stops as soon as you open a book that needs its own.
+
 ## [0.25.1] - 2026-12-22
 
 ### Fixed
