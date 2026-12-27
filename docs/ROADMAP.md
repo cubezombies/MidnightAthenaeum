@@ -1634,11 +1634,12 @@ but the seek bar is an `<input type="range">`, so once it's clicked, Space,
 from that check (their native arrow-key seeking can stay), or return focus to
 the page after a seek. Documented as a known quirk in the README until fixed.
 
-### 3. Waveforms for likely-next books — **S**
-A waveform only appears the first time a book is opened (5–15s for a typical
-book). Queueing the books on the Continue-listening shelf in the background,
-at idle, would mean the books you're most likely to resume already have one.
-`waveform.js`'s one-at-a-time queue already provides the throttling.
+### 3. Waveforms for likely-next books — **done** ✅ (2026-12-25)
+`waveform-prefetch.js`: the Continue-listening shelf's books get a waveform
+while the computer has been idle for a minute, off battery, with no scan,
+fill, transcription or reorganize running. Background jobs run below normal
+priority, give way to a book the user opens, and are stopped (and waited for)
+before anything deletes, moves or rescans book files.
 
 ### 4. Chapter progress in the chapter list — **shipped** ✅
 The chapter list highlights the current chapter but doesn't distinguish
@@ -1646,10 +1647,10 @@ chapters already listened to. Dim / tick everything before the saved
 position; for long books (*Wind and Truth*'s 212 chapters) it shows at a
 glance how far through you are.
 
-### 5. Export bookmarks & notes — **S**
-Bookmarks with notes are one of the app's richer data sets but can only be
-viewed in-app. Export a book's bookmarks, notes and clip quotes as Markdown or
-CSV — useful for book clubs, reviews, or study.
+### 5. Export bookmarks & notes — **done** ✅ (2026-12-25)
+`bookmark-export.js`: Export… in a book's Bookmarks section, as Markdown or
+CSV. Clip quotes aren't included: they're typed into the clip dialog and
+never saved, so there is nothing to export.
 
 ### 6. User collections / shelves — **M**
 Named, hand-picked lists ("Book club", "Road trip", "Re-listen"), shown as an
