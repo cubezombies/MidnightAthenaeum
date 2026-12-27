@@ -6,7 +6,7 @@ also what gets attached as the GitHub Release's notes for that version (and
 what the in-app "Check for Updates" screen shows) — see
 `scripts/extract-changelog.cjs`.
 
-## [Unreleased]
+## [0.26.0] - 2026-12-26
 
 ### Added
 - **Export bookmarks and notes.** A book's Bookmarks section has an
