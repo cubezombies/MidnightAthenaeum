@@ -80,6 +80,11 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('library:changed', listener);
     return () => ipcRenderer.off('library:changed', listener);
   },
+  onLibraryAutoUpdated: (cb) => {
+    const listener = (_event, payload) => cb(payload);
+    ipcRenderer.on('library:autoUpdated', listener);
+    return () => ipcRenderer.off('library:autoUpdated', listener);
+  },
   onBooksUpdated: (cb) => {
     const listener = (_event, books) => cb(books);
     ipcRenderer.on('library:booksUpdated', listener);

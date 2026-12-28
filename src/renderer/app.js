@@ -5097,6 +5097,22 @@ function patchBooks(updated) {
 window.api.onBooksUpdated(patchBooks);
 
 window.api.onLibraryChanged(applyState);
+
+// The app noticed changes in the library folders by itself. Arrives just
+// before the matching library:changed.
+window.api.onLibraryAutoUpdated(({ added, removed, moved }) => {
+  // A renamed folder, or a track added, gives a book a new id. Follow it, so
+  // an open book stays open and a playing one saves its place under the new id.
+  const newIds = new Map(moved);
+  for (const key of ['current', 'playing']) {
+    const id = newIds.get(state[key]?.id);
+    if (id) state[key] = { ...state[key], id };
+  }
+  const books = (n) => `${n} book${n === 1 ? '' : 's'}`;
+  if (added && removed) showToast(`${books(added)} added, ${removed} removed`);
+  else if (added) showToast(`${books(added)} added`);
+  else if (removed) showToast(`${books(removed)} removed`);
+});
 // Two independent progress sources share one status line: a foreground scan
 // (phase 1) always wins the text while it's running; a background detail
 // fill (phase 2 — cover/chapters, see library.js) shows next, then ebook

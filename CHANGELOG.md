@@ -6,6 +6,19 @@ also what gets attached as the GitHub Release's notes for that version (and
 what the in-app "Check for Updates" screen shows) — see
 `scripts/extract-changelog.cjs`.
 
+## [Unreleased]
+
+### Added
+- **The library keeps up with your folders.** While the app is open, a book
+  copied into a library folder appears by itself about 30 seconds after the
+  copying stops, and deleted or renamed books are followed. Only what changed
+  is read. Progress and bookmarks stay with a book when its folder is renamed
+  or a track is added.
+
+### Changed
+- Starting the app no longer reopens every file in folders that hold several
+  `.m4b` files, so the scan at launch puts much less work on the drive.
+
 ## [0.26.0] - 2026-12-26
 
 ### Added

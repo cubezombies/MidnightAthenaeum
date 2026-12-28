@@ -5,11 +5,10 @@ const fsp = require('node:fs/promises');
 
 const { COVER_CACHE } = require('./paths');
 const { readMp4Duration } = require('./mp4-chapters');
-const { groupIntoBooks, naturalCompare, consolidatePartedFolders } = require('./group');
+const { isSkippedDir, groupIntoBooks, naturalCompare, consolidatePartedFolders } = require('./group');
 const { hashId, mapLimit, unitSignature, statFiles, runTask } = require('./parse-core');
 
 const AUDIO_EXTENSIONS = new Set(['.m4b', '.m4a', '.mp3', '.aac', '.ogg', '.opus', '.flac', '.wav']);
-const SKIP_DIRS = new Set(['node_modules', '$RECYCLE.BIN', 'System Volume Information']);
 // Scanning is I/O bound on the library drive, so overlapping reads matters far
 // more than CPU — but *how* they overlap matters differently depending on the
 // drive. BOOK_CONCURRENCY parallelises across books, i.e. across *different*
@@ -54,20 +53,26 @@ function runParse(type, payload) {
   return runTask(type, payload, { coverCache: COVER_CACHE });
 }
 
-async function* walk(dir, depth = 0) {
+/**
+ * Yields every audio file under `dir`. A folder that can't be read is skipped,
+ * unless `strict`: then only a folder that no longer exists is, and any other
+ * error is thrown, for callers that would take "no files" to mean "deleted".
+ */
+async function* walk(dir, depth = 0, { strict = false, recursive = true } = {}) {
   if (depth > 8) return;
   let entries;
   try {
     entries = await fsp.readdir(dir, { withFileTypes: true });
   } catch (err) {
+    if (strict && err.code !== 'ENOENT') throw err;
     console.warn(`[library] cannot read ${dir}: ${err.message}`);
     return;
   }
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue;
-      yield* walk(full, depth + 1);
+      if (!recursive || isSkippedDir(entry.name)) continue;
+      yield* walk(full, depth + 1, { strict });
     } else if (entry.isFile() && AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       yield full;
     }
@@ -82,6 +87,31 @@ function median(values) {
 }
 
 /**
+ * How an unchanged folder's self-contained files were grouped last time:
+ * 'merged' into one book, 'separate' books, or null when the folder has
+ * changed or the cached books don't account for exactly these files.
+ */
+async function knownGrouping(dir, dirUnits, cachedBooks) {
+  if (!cachedBooks) return null;
+  const byFile = new Map();
+  for (const book of cachedBooks) for (const t of book.tracks) byFile.set(t.filePath, book);
+  const owners = new Set(dirUnits.map((u) => byFile.get(u.files[0])));
+  if (owners.has(undefined)) return null;
+
+  let grouping = null;
+  if ([...owners].every((b) => b.kind === 'single')) grouping = 'separate';
+  else if (owners.size === 1 && [...owners][0].tracks.length === dirUnits.length) grouping = 'merged';
+  if (!grouping) return null;
+
+  try {
+    const { mtimeMs } = await fsp.stat(dir);
+    return [...owners].every((b) => b.dirSig?.startsWith(`${mtimeMs}:`)) ? grouping : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Some publishers ship one audiobook as a folder of short, numbered .m4b files
  * (`001 - Title.m4b`, `002 - Title.m4b`, …), which groupIntoBooks would treat as
  * dozens of separate books. Others put several full-length books directly in one
@@ -90,8 +120,13 @@ function median(values) {
  * We tell them apart by probing durations (a fast header-only read): when a
  * folder's self-contained files are mostly short, they are parts of one book and
  * get merged into a single multi-track unit ordered naturally by filename.
+ *
+ * Probing opens every file, which on a cold spinning drive was 38 of a routine
+ * scan's 95 seconds (3,679 files in 99 folders). So when a folder hasn't
+ * changed since `cachedBooks` were built from it, how they were grouped then
+ * is the answer, and nothing is opened.
  */
-async function consolidateSelfContainedParts(units) {
+async function consolidateSelfContainedParts(units, cachedBooks = []) {
   const byDir = new Map();
   for (const unit of units) {
     if (unit.kind !== 'single') continue;
@@ -102,9 +137,27 @@ async function consolidateSelfContainedParts(units) {
 
   const mergedFiles = new Set();
   const newUnits = [];
+  const merge = (dir, dirUnits) => {
+    const files = dirUnits.map((u) => u.files[0]).sort(naturalCompare);
+    for (const file of files) mergedFiles.add(file);
+    newUnits.push({ kind: 'multi', dir, name: path.basename(dir), files });
+  };
+
+  const cachedByDir = new Map();
+  for (const book of cachedBooks) {
+    if (!byDir.has(book.sourceDir)) continue;
+    if (!cachedByDir.has(book.sourceDir)) cachedByDir.set(book.sourceDir, []);
+    cachedByDir.get(book.sourceDir).push(book);
+  }
 
   for (const [dir, dirUnits] of byDir) {
     if (dirUnits.length < 2) continue;
+
+    const known = await knownGrouping(dir, dirUnits, cachedByDir.get(dir));
+    if (known) {
+      if (known === 'merged') merge(dir, dirUnits);
+      continue;
+    }
 
     const durations = await mapLimit(dirUnits, TRACK_CONCURRENCY, async (u) => {
       try {
@@ -114,13 +167,10 @@ async function consolidateSelfContainedParts(units) {
       }
     });
 
-    const known = durations.filter((d) => d > 0);
+    const readable = durations.filter((d) => d > 0);
     // Without any duration signal, leave the folder as separate books.
-    if (!known.length || median(known) >= PART_MEDIAN_MAX_SEC) continue;
-
-    const files = dirUnits.map((u) => u.files[0]).sort(naturalCompare);
-    for (const file of files) mergedFiles.add(file);
-    newUnits.push({ kind: 'multi', dir, name: path.basename(dir), files });
+    if (!readable.length || median(readable) >= PART_MEDIAN_MAX_SEC) continue;
+    merge(dir, dirUnits);
   }
 
   if (!newUnits.length) return units;
@@ -141,6 +191,51 @@ class ScanCancelledError extends Error {
   }
 }
 
+/** A book's id, from where it is and (for a folder of tracks) how many files it has. */
+function unitId(unit) {
+  return hashId(unit.kind === 'single' ? unit.files[0] : `${unit.dir}::${unit.files.length}`);
+}
+
+/** The cheap "has this folder changed" key, or null if the folder can't be read. */
+async function dirSignature(unit) {
+  try {
+    const { mtimeMs } = await fsp.stat(unit.dir);
+    return `${mtimeMs}:${unit.files.length}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stats a unit's files and builds its book, or reuses `cached` when they
+ * haven't changed. `book` is null if there was nothing there or it failed.
+ */
+async function buildUnit(unit, { id, cached, dirSig }) {
+  const stats = await statFiles(unit.files);
+  if (!stats.length) return { book: null, cacheHit: false };
+
+  if (cached && cached.signature === unitSignature(stats)) {
+    // Unchanged, but either it had no cheap key yet or the directory
+    // moved on without its files changing. Record the current key so the
+    // next scan can take the fast path; a new object (rather than
+    // mutating) is what marks it dirty for the store's reference diff.
+    return { book: dirSig && cached.dirSig !== dirSig ? { ...cached, dirSig } : cached, cacheHit: true };
+  }
+  try {
+    const built = await runParse(unit.kind === 'single' ? 'buildSingleFileBook' : 'buildMultiTrackBook', { unit, stats, id });
+    // dirSig is recorded on freshly built books too, so the very next
+    // scan can skip re-statting their files.
+    return { book: dirSig ? { ...built, dirSig } : built, cacheHit: false };
+  } catch (err) {
+    console.error(`[library] failed to build book at ${unit.dir}: ${err.message}`);
+    return { book: null, cacheHit: false };
+  }
+}
+
+function compareBooks(a, b) {
+  return a.author.localeCompare(b.author) || a.title.localeCompare(b.title);
+}
+
 /**
  * Scan folders and return one entry per book.
  *
@@ -159,7 +254,10 @@ async function scanLibrary(folders, cachedBooks = [], onProgress, { deep = false
     }
   }
 
-  const units = await consolidateSelfContainedParts(consolidatePartedFolders(groupIntoBooks(files)));
+  const units = await consolidateSelfContainedParts(
+    consolidatePartedFolders(groupIntoBooks(files)),
+    deep ? [] : cachedBooks,
+  );
   const cacheById = new Map(cachedBooks.map((b) => [b.id, b]));
   let done = 0;
 
@@ -168,7 +266,7 @@ async function scanLibrary(folders, cachedBooks = [], onProgress, { deep = false
     // mapLimit worker; the check after mapLimit turns this into the abort.
     if (isCancelled()) return null;
     const startedAt = Date.now();
-    const id = hashId(unit.kind === 'single' ? unit.files[0] : `${unit.dir}::${unit.files.length}`);
+    const id = unitId(unit);
     const cached = cacheById.get(id);
 
     // Cheap first pass: one stat of the book's directory instead of one per
@@ -188,15 +286,7 @@ async function scanLibrary(folders, cachedBooks = [], onProgress, { deep = false
     // so is not picked up until something else in the folder changes. That is
     // rare for an audiobook library, and File > Rescan library still does the
     // full per-file check (deep = true) for exactly that case.
-    let dirSig = null;
-    if (!deep) {
-      try {
-        const dirStat = await fsp.stat(unit.dir);
-        dirSig = `${dirStat.mtimeMs}:${unit.files.length}`;
-      } catch {
-        dirSig = null; // Unreadable directory: fall through to the full check.
-      }
-    }
+    const dirSig = deep ? null : await dirSignature(unit);
 
     if (dirSig && cached?.dirSig === dirSig && !cached.detailPending) {
       done += 1;
@@ -207,31 +297,7 @@ async function scanLibrary(folders, cachedBooks = [], onProgress, { deep = false
       return cached;
     }
 
-    const stats = await statFiles(unit.files);
-    let book = null;
-    let cacheHit = false;
-
-    if (stats.length) {
-      if (cached && cached.signature === unitSignature(stats)) {
-        // Unchanged, but either it had no cheap key yet or the directory
-        // moved on without its files changing. Record the current key so the
-        // next scan can take the fast path above; a new object (rather than
-        // mutating) is what marks it dirty for the store's reference diff.
-        book = dirSig && cached.dirSig !== dirSig ? { ...cached, dirSig } : cached;
-        cacheHit = true;
-      } else {
-        try {
-          const built = unit.kind === 'single'
-            ? await runParse('buildSingleFileBook', { unit, stats, id })
-            : await runParse('buildMultiTrackBook', { unit, stats, id });
-          // dirSig is recorded on freshly built books too, so the very next
-          // scan can skip re-statting their files.
-          book = dirSig ? { ...built, dirSig } : built;
-        } catch (err) {
-          console.error(`[library] failed to build book at ${unit.dir}: ${err.message}`);
-        }
-      }
-    }
+    const { book, cacheHit } = await buildUnit(unit, { id, cached, dirSig });
 
     done += 1;
     // Third argument is per-book detail for diagnostics (see main.js's diag
@@ -265,7 +331,7 @@ async function scanLibrary(folders, cachedBooks = [], onProgress, { deep = false
   if (isCancelled()) throw new ScanCancelledError();
 
   const books = built.filter(Boolean);
-  books.sort((a, b) => a.author.localeCompare(b.author) || a.title.localeCompare(b.title));
+  books.sort(compareBooks);
 
   const failedCount = books.reduce((n, b) => n + (b.tagsFailed ? 1 : 0), 0);
   if (failedCount) {
@@ -333,5 +399,6 @@ function generateCoverThumb(id, sourcePath) {
 }
 
 module.exports = {
+  walk, consolidateSelfContainedParts, unitId, dirSignature, buildUnit, compareBooks,
   scanLibrary, ScanCancelledError, fillBookDetails, ensureDetail, AUDIO_EXTENSIONS, hashId, generateCoverThumb,
 };

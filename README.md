@@ -163,6 +163,8 @@ A fresh install starts empty. Everything you add lives in `%APPDATA%\Midnight At
 
 **Chapters.** Almost every `.m4b` stores its chapters as a QuickTime text track, which common tag libraries don't read. Midnight Athenaeum has its own MP4 parser for this (`src/main/mp4-chapters.js`), with a fallback to Nero `chpl` chapters. It reads only the parts of the file it needs, so it's about 50× faster than decoding the whole file, and it still recovers chapters, tags and covers from files whose ends are slightly damaged. A book with no embedded chapters but a `.cue` sheet next to it gets its chapters from that. Books with per-chapter artwork show it in the chapter list, the player and the Windows media flyout.
 
+**Keeping up.** While the app is open it watches your library folders. A book you copy in appears about 30 seconds after the copying stops, and deleted or renamed ones are followed, with progress and bookmarks kept. Changes made while the app is closed are picked up at the next launch, but a folder renamed then counts as a new book. If a library folder is on an external drive, close the app before using Windows' "Safely Remove".
+
 **Scanning.** The first pass reads tags and lengths only. Covers and chapters come in a second, low-priority pass that resumes if interrupted. Results are cached by file size and modified time, so later scans only reread what changed. Everyday launch scans just check each book's folder. **Rescan** in the Library menu does a full check of every file, and a launch scan does one by itself once a week. While a scan runs, Rescan becomes **Cancel scan**, which leaves the library exactly as it was.
 
 **Finished books.** A book counts as finished once you're within 30 seconds of the end. **Mark as finished / Mark as not finished** on a book's page overrides that, for a book you finished elsewhere or one you gave up on at 99%. **Reset progress** (in the ⋯ menu) clears it along with your position. Deleting a bookmark or resetting progress shows an **Undo** instead of asking first.
@@ -248,6 +250,8 @@ src/main/
   main.js             app lifecycle, window, menus, IPC
   paths.js            where app data is written
   library.js          scanning, tag reading, cover extraction
+  library-watch.js    notices changes in the library folders
+  library-update.js   applies them, reading only what changed
   parse-core.js       per-file metadata (tags, genres, full-cast detection)
   group.js            files -> books (disc merging, m4b vs mp3 folders)
   db.js               SQLite library storage (library.db)

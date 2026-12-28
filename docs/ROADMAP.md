@@ -1024,13 +1024,22 @@ leaving the DOM meant their already-decoded full-size cover images had to
 redecode from scratch on return) — cover thumbnails are what actually fixed
 that regression, not just a nice-to-have on their own.
 
-### 4. Incremental scan via file watcher — **M**
-A *cold, first-ever* scan of `E:\Books` (parsing every book) takes ~40
-minutes. A routine rescan is now ~3s, since unchanged books are detected from
-their folder's mtime and never re-parsed. So the remaining gap is not speed
-but *latency*: new books only appear when a scan is triggered. Watch library
-folders (`chokidar`) and update only what changed, for near-real-time pickup.
-Would also remove the main reason to run a manual rescan at all.
+### 4. Incremental scan via file watcher — **done** ✅ (2026-12-27)
+`library-watch.js` (recursive `fs.watch`, batches settled for 30 s) and
+`library-update.js` (re-reads only the changed folders, regroups with the
+tracks already known). Not `chokidar`: it stats and watches every file.
+The "~3s" rescan quoted here earlier was with the folder listing already in
+Windows' cache. Cold, on the real 6,006-book library, a routine scan took
+~95s: 47s listing 11,130 folders, 38s reopening 3,679 `.m4b` files to decide
+whether they were parts of one book. The second is gone (an unchanged folder
+keeps its previous grouping): warm, 50s became 4s with identical results.
+Still open: the folder listing itself, and progress following a folder
+renamed while the app was closed.
+
+**Known bug found here:** books merged from "(N of M)" folders take the shared
+parent as their folder, so two of them with the same file count get the same
+id and only one is kept. Five in the real library's `GraphicAudio` folder
+share one id, hiding four.
 
 ### 5. Two-phase / lazy scanning — **shipped** ✅
 Phase 1 (`scanLibrary`) reads tags + duration only — no cover art, and for
@@ -1687,7 +1696,7 @@ against effort:
    (Distribution & tooling #7) whenever Dependabot re-proposes it.
 4. **Automate winget submissions** (Distribution & tooling #2).
 5. **Incremental scan via file watcher** (Performance #4) — with rescans
-   ~3s, the remaining annoyance is having to trigger one at all.
+   ~3s, the remaining annoyance is having to trigger one at all. **Done** ✅
 6. **Sidecar metadata** (Tier 3 #2) — narrator + description from `.nfo`,
    `series` from co-located `.abs`/`.opf`; the best remaining metadata win for
    this library specifically.
