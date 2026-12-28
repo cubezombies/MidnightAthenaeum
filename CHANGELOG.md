@@ -6,7 +6,7 @@ also what gets attached as the GitHub Release's notes for that version (and
 what the in-app "Check for Updates" screen shows) — see
 `scripts/extract-changelog.cjs`.
 
-## [Unreleased]
+## [0.27.1] - 2026-12-28
 
 ### Fixed
 - **Missing books split into "(1 of 2)" folders now show up.** When several
