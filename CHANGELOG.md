@@ -6,7 +6,7 @@ also what gets attached as the GitHub Release's notes for that version (and
 what the in-app "Check for Updates" screen shows) — see
 `scripts/extract-changelog.cjs`.
 
-## [Unreleased]
+## [0.27.0] - 2026-12-27
 
 ### Added
 - **The library keeps up with your folders.** While the app is open, a book
