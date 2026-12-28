@@ -310,6 +310,16 @@ function remapIdKeyedStores(oldId, newId) {
   waveformGen.renameWaveform(oldId, newId);
 }
 
+/** remapIdKeyedStores for several [oldId, newId] pairs, written to disk at once. */
+function carryOver(pairs) {
+  if (!pairs.length) return;
+  for (const [oldId, newId] of pairs) remapIdKeyedStores(oldId, newId);
+  progressStore.flushSync();
+  bookmarksStore.flushSync();
+  normalizationStore.flushSync();
+  metadataStore.flushSync();
+}
+
 // Set when the app is launched (or re-launched, via second-instance) from a
 // jump-list "Continue Listening" click; consumed once via app:getInitialOpenBook.
 let initialOpenBookId = taskbar.bookIdFromArgv(process.argv);
@@ -1514,13 +1524,7 @@ async function runLibraryUpdate(events) {
     && state.folders.some((f) => isUnderFolder(b.sourceDir, f)));
   const acceptedIds = new Set(accepted.map((b) => b.id));
   const moved = pairs.filter(([oldId, newId]) => current.has(oldId) && acceptedIds.has(newId));
-  for (const [oldId, newId] of moved) remapIdKeyedStores(oldId, newId);
-  if (moved.length) {
-    progressStore.flushSync();
-    bookmarksStore.flushSync();
-    normalizationStore.flushSync();
-    metadataStore.flushSync();
-  }
+  carryOver(moved);
   const replaced = new Set([...removedIds, ...acceptedIds]);
   const books = [...state.books.filter((b) => !replaced.has(b.id)), ...accepted].sort(library.compareBooks);
   libraryStore.set({ ...state, books });
@@ -1648,8 +1652,13 @@ async function runScanBody({ deep = false, explicit = false }, cancelToken) {
       diag(`scan: kept ${preservedBooks.length} book(s) belonging to unreadable folder(s)`);
     }
     diag(`scan: built ${books.length} books (+${preservedBooks.length} preserved), persisting`);
+    const reidentified = library.findReidentified(state.books, books);
+    carryOver(reidentified);
     libraryStore.set({ ...libraryStore.get(), books: merged });
-    diag('scan: persisted');
+    diag(`scan: persisted${reidentified.length ? `, ${reidentified.length} given a new id` : ''}`);
+    if (reidentified.length) { // so an open or playing book is followed
+      mainWindow?.webContents.send('library:autoUpdated', { added: 0, removed: 0, moved: reidentified });
+    }
     completed = true;
     // Only a deep scan that actually finished counts; one cancelled or
     // failed part-way leaves the clock alone, so the next launch retries.

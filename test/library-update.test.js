@@ -15,7 +15,7 @@ const realDuration = mp4.readMp4Duration;
 let opened = 0;
 let pretendDuration = null; // seconds; the files themselves last one
 mp4.readMp4Duration = async (f) => { opened += 1; return pretendDuration ?? realDuration(f); }; // before library.js picks it up
-const { scanLibrary } = require('../src/main/library');
+const { scanLibrary, findReidentified, hashId } = require('../src/main/library');
 const { updateLibrary } = require('../src/main/library-update');
 Module._load = load;
 
@@ -206,4 +206,32 @@ test('a routine scan opens no files to regroup an unchanged folder', async () =>
   lib.add('Parts/004.m4b');
   assert.equal((await lib.scan())[0].tracks.length, 4);
   assert.ok(opened >= 4, 'so does a scan after a change');
+});
+
+const SERRANO = ['Hunting Party', 'Sporting Chance'].flatMap((t) => [1, 2].map((n) => `GA/${t} (${n} of 2)/1.mp3`));
+
+test('books in parts side by side with equally many files are all kept', async () => {
+  const lib = await library([...SERRANO, 'GA/loose1.mp3', 'GA/loose2.mp3']);
+  assert.equal(lib.books.length, 3);
+  assert.equal(new Set(lib.books.map((b) => b.id)).size, 3);
+  // Adding a third later leaves the ids of the others alone.
+  lib.add('GA/Winning Colors (1 of 2)/1.mp3'); lib.add('GA/Winning Colors (2 of 2)/1.mp3');
+  const r = await lib.update('GA/Winning Colors (1 of 2)', 'GA/Winning Colors (2 of 2)');
+  assert.deepEqual([r.upserts.length, r.removedIds.length], [1, 0]);
+  await lib.assertLikeFullScan();
+});
+
+test('the one that used to show keeps its data under its new id', async () => {
+  const lib = await library([...SERRANO, 'A/1.mp3', 'A/2.mp3']);
+  const shown = lib.books.find((b) => b.title === 'Sporting Chance');
+  const oldId = hashId(`${lib.at('GA')}::2`); // how 0.27.0 and earlier named it
+  const before = lib.books.filter((b) => b.sourceDir !== lib.at('GA')).concat({ ...shown, id: oldId });
+  lib.books = before;
+  const after = await lib.scan();
+  assert.equal(after.length, 3);
+  assert.deepEqual(findReidentified(before, after), [[oldId, shown.id]]);
+  assert.deepEqual(findReidentified(after, after), []);
+  // The same when a change is noticed before any scan has finished.
+  const r = await lib.update('GA/Sporting Chance (2 of 2)');
+  assert.deepEqual(r.moved, [[oldId, shown.id]]);
 });
