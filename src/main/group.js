@@ -16,6 +16,13 @@ const path = require('node:path');
 
 const SELF_CONTAINED = new Set(['.m4b', '.m4a']);
 
+const SKIP_DIRS = new Set(['node_modules', '$RECYCLE.BIN', 'System Volume Information']);
+
+/** Folders neither the scanner nor the folder watcher looks into. */
+function isSkippedDir(name) {
+  return name.startsWith('.') || SKIP_DIRS.has(name);
+}
+
 // "Disc 2", "CD03", "Part 4", "Disk 1 Disk 1", "(Disc 2)" …
 const DISC_DIR = /^\(?(disc|disk|cd|part|pt)[\s._-]*\d+/i;
 // "(01of17)", "01 of 17", "1of7)" — an old CD-rip convention: one folder per
@@ -227,7 +234,7 @@ function ownsFolderExclusively(index, sourceDir) {
 }
 
 module.exports = {
-  groupIntoBooks, naturalCompare, stripDiscSuffix, looksLikeDisc,
+  isSkippedDir, groupIntoBooks, naturalCompare, stripDiscSuffix, looksLikeDisc,
   parsePartOfTotal, consolidatePartedFolders,
   buildFolderOwnershipIndex, ownsFolderExclusively,
 };

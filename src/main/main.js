@@ -226,6 +226,8 @@ const discord = require('./discord-presence');
 const transcriber = require('./transcribe');
 const waveformGen = require('./waveform');
 const { createPrefetcher } = require('./waveform-prefetch');
+const { createLibraryWatcher } = require('./library-watch');
+const { updateLibrary } = require('./library-update');
 const bookmarkExport = require('./bookmark-export');
 const duplicates = require('./duplicates');
 const reorganizer = require('./reorganize');
@@ -1473,7 +1475,83 @@ async function runScan(options = {}) {
   }
 }
 
+// Follows the library folders while the app is open: library-watch.js decides
+// when something is worth looking at, library-update.js what it means.
+const WATCH_CHECK_MS = 5_000;
+let libraryUpdatePromise = Promise.resolve();
+const libraryWatcher = createLibraryWatcher({
+  onChanges: (events) => {
+    const update = runLibraryUpdate(events);
+    libraryUpdatePromise = update.catch(() => {}); // the watcher reports the failure
+    return update;
+  },
+  onRescan: () => {
+    diag('watch: changes were missed, scanning');
+    runScan();
+  },
+  isBusy: () => appQuitting || scanning || reorganizer.isRunning(),
+});
+
+/** Applies changes seen in the library folders. Resolves false to be asked again later. */
+async function runLibraryUpdate(events) {
+  const before = libraryStore.get();
+  const startedAt = Date.now();
+  const { retry, upserts, removedIds, moved: pairs } = await updateLibrary(before.folders, before.books, events);
+  if (retry) return false;
+  if (!upserts.length && !removedIds.length) return true;
+
+  await stopDetailFill(); // restarted below, so it also covers the new books
+  await stopPairingFill();
+  await stopThumbnailFill();
+  if (appQuitting) return true; // the next launch scan finds it
+
+  // Applied to the library as it is now, not as it was when reading started:
+  // a book deleted or a folder removed in the app meanwhile stays gone.
+  const state = libraryStore.get();
+  const known = new Set(before.books.map((b) => b.id));
+  const current = new Set(state.books.map((b) => b.id));
+  const accepted = upserts.filter((b) => (current.has(b.id) || !known.has(b.id))
+    && state.folders.some((f) => isUnderFolder(b.sourceDir, f)));
+  const acceptedIds = new Set(accepted.map((b) => b.id));
+  const moved = pairs.filter(([oldId, newId]) => current.has(oldId) && acceptedIds.has(newId));
+  for (const [oldId, newId] of moved) remapIdKeyedStores(oldId, newId);
+  if (moved.length) {
+    progressStore.flushSync();
+    bookmarksStore.flushSync();
+    normalizationStore.flushSync();
+    metadataStore.flushSync();
+  }
+  const replaced = new Set([...removedIds, ...acceptedIds]);
+  const books = [...state.books.filter((b) => !replaced.has(b.id)), ...accepted].sort(library.compareBooks);
+  libraryStore.set({ ...state, books });
+
+  const movedTo = new Set(moved.map(([, newId]) => newId));
+  const added = accepted.filter((b) => !current.has(b.id) && !movedTo.has(b.id)).length;
+  const removed = removedIds.filter((id) => current.has(id)).length - moved.length;
+  diag(`watch: +${added} -${removed}, ${moved.length} moved, ${accepted.length} read, ${Date.now() - startedAt}ms`);
+  mainWindow?.webContents.send('library:autoUpdated', { added, removed, moved });
+  mainWindow?.webContents.send('library:changed', currentState());
+  refreshJumpList();
+  runBackgroundFills();
+  return true;
+}
+
+/**
+ * Phase 2, then ebook pairing, then the thumbnail backfill. Never awaited, so
+ * the .catch() is not optional: without it any rejection inside these passes
+ * becomes an unhandled rejection, which terminates the main process on
+ * Electron's Node. They're best-effort -- a failure means some books stay
+ * unfilled until the next scan.
+ */
+function runBackgroundFills() {
+  runDetailFill()
+    .then(() => runPairingFill())
+    .then(() => runThumbnailFill())
+    .catch((err) => console.error('[scan] background fill failed:', err));
+}
+
 async function runScanBody({ deep = false, explicit = false }, cancelToken) {
+  await libraryUpdatePromise; // it can't start once `scanning` is set, but may have been under way
   await stopDetailFill(); // phase 2 must fully quiesce before we read the cache snapshot below
   await stopPairingFill();
   await stopThumbnailFill();
@@ -1598,21 +1676,9 @@ async function runScanBody({ deep = false, explicit = false }, cancelToken) {
     mainWindow?.webContents.send('library:changed', currentState());
     diag('scan: library:changed sent');
     refreshJumpList(); // a removed/renamed book could be sitting in the list
-    // Background phase 2, then ebook-pairing fill, then thumbnail backfill --
-    // all fire-and-forget from here. The .catch() is not optional: this
-    // chain is never awaited, so without it any rejection inside these
-    // passes becomes an unhandled rejection, which terminates the main
-    // process on Electron's Node. These are all best-effort background
-    // passes -- a failure means some books stay unfilled until the next
-    // scan, which must never take the app down with it. Skipped after a
-    // cancel: that means "stop hammering the drive", so they wait for the
-    // next scan instead of immediately starting back up.
-    if (!cancelled) {
-      runDetailFill()
-        .then(() => runPairingFill())
-        .then(() => runThumbnailFill())
-        .catch((err) => console.error('[scan] background fill failed:', err));
-    }
+    // Skipped after a cancel: that means "stop hammering the drive", so they
+    // wait for the next scan instead of immediately starting back up.
+    if (!cancelled) runBackgroundFills();
 
     // Undecrypted-Audible-file detection only runs on an explicit rescan
     // (File > Rescan library), never a routine/automatic one — this is the
@@ -1656,6 +1722,7 @@ function addFoldersToLibrary(paths) {
   const folders = [...new Set([...state.folders, ...dirs])];
   libraryStore.set({ ...state, folders });
   if (folders.length > before) {
+    libraryWatcher.sync(folders);
     // Not awaited — addFoldersToLibrary's own callers already treat the scan
     // it triggers as fire-and-forget (the real result arrives via the async
     // 'library:changed' push), so the batch-decrypt offer joins that same
@@ -1696,6 +1763,7 @@ function registerIpc() {
     const folders = state.folders.filter((f) => f !== folder);
     const books = state.books.filter((b) => folders.some((f) => isUnderFolder(b.sourceDir, f)));
     libraryStore.set({ folders, books });
+    libraryWatcher.sync(folders);
     return currentState();
   });
 
@@ -2490,6 +2558,7 @@ function registerIpc() {
     // Before the isRunning() guard, not after: nothing may await between that
     // check and executePlan(), or two calls could both pass it.
     await waveformGen.cancelBackground();
+    await libraryUpdatePromise; // last: its result must not be applied over moved files
     if (!pendingReorgPlan) return { ok: false, error: 'No plan to execute — preview first.' };
     if (reorganizer.isRunning()) return { ok: false, error: 'A reorganization is already running.' };
 
@@ -2548,6 +2617,7 @@ function registerIpc() {
    */
   ipcMain.handle('reorganize:undo', async () => {
     await waveformGen.cancelBackground(); // before the guard, as in reorganize:execute
+    await libraryUpdatePromise;
     if (reorganizer.isRunning()) return { ok: false, error: 'A reorganization is currently running.' };
 
     const result = await reorganizer.undoLastReorganization(
@@ -2747,7 +2817,10 @@ app.whenReady().then(async () => {
   // path; once a week (see deepScanDue) the full per-file check, so a file
   // re-tagged in place outside the app still converges without the user
   // needing to know that only File > Rescan library would catch it.
+  // Watching starts first, so nothing that changes during the scan is missed.
+  libraryWatcher.sync(libraryStore.get().folders);
   if (libraryStore.get().folders.length) runScan({ deep: deepScanDue() });
+  setInterval(() => libraryWatcher.tick(), WATCH_CHECK_MS);
 
   setInterval(() => waveformPrefetcher.tick(), PREFETCH_CHECK_MS);
 });
@@ -2778,6 +2851,7 @@ app.on('before-quit', (event) => {
   if (readyToQuit) return;
   event.preventDefault();
   waveformGen.cancelBackground();
+  libraryWatcher.close();
   libraryStore.close().catch((err) => {
     console.error('[db] close on quit failed:', err.message);
   }).finally(() => {
