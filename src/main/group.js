@@ -165,7 +165,7 @@ function consolidatePartedFolders(units) {
     if (!parsed) continue;
     const key = `${path.dirname(unit.dir)}::${parsed.base.toLowerCase()}::${parsed.total}`;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ unit, n: parsed.n, base: parsed.base });
+    groups.get(key).push({ unit, ...parsed });
   }
 
   const consumed = new Set();
@@ -189,6 +189,9 @@ function consolidatePartedFolders(units) {
       // still carry the "(N of M)" suffix per-part rather than a clean
       // shared title.
       titleOverride: parts[0].base,
+      // Sets it apart from the other books in that shared parent (see
+      // library.js unitId).
+      partedKey: `${parts[0].base.toLowerCase()}::${parts[0].total}`,
     });
   }
 

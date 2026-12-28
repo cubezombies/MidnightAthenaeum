@@ -6,6 +6,13 @@ also what gets attached as the GitHub Release's notes for that version (and
 what the in-app "Check for Updates" screen shows) — see
 `scripts/extract-changelog.cjs`.
 
+## [Unreleased]
+
+### Fixed
+- **Missing books split into "(1 of 2)" folders now show up.** When several
+  such books sat in the same folder and had equally many files, only one of
+  them appeared in the library. Progress and bookmarks on that one are kept.
+
 ## [0.27.0] - 2026-12-27
 
 ### Added

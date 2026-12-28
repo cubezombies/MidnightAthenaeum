@@ -191,9 +191,33 @@ class ScanCancelledError extends Error {
   }
 }
 
-/** A book's id, from where it is and (for a folder of tracks) how many files it has. */
+/**
+ * A book's id, from where it is and (for a folder of tracks) how many files it
+ * has. A book merged from "(N of M)" folders has only their shared parent for
+ * a folder, so its title counts too: several such books can sit side by side
+ * with equally many files.
+ */
 function unitId(unit) {
-  return hashId(unit.kind === 'single' ? unit.files[0] : `${unit.dir}::${unit.files.length}`);
+  if (unit.kind === 'single') return hashId(unit.files[0]);
+  const base = `${unit.dir}::${unit.files.length}`;
+  return hashId(unit.partedKey ? `${base}::${unit.partedKey}` : base);
+}
+
+/**
+ * Pairs [oldId, newId] for "(N of M)" books stored before their title was part
+ * of the id. Where several shared one id only one was stored; its files say
+ * which, and only that one takes over what was saved under the id.
+ */
+function findReidentified(oldBooks, newBooks) {
+  const oldById = new Map(oldBooks.map((b) => [b.id, b]));
+  const pairs = [];
+  for (const book of newBooks) {
+    if (book.kind !== 'multi' || oldById.has(book.id)) continue;
+    const old = oldById.get(hashId(`${book.sourceDir}::${book.tracks.length}`));
+    if (old && old.tracks.length === book.tracks.length
+      && old.tracks.every((t, i) => t.filePath === book.tracks[i].filePath)) pairs.push([old.id, book.id]);
+  }
+  return pairs;
 }
 
 /** The cheap "has this folder changed" key, or null if the folder can't be read. */
@@ -399,6 +423,6 @@ function generateCoverThumb(id, sourcePath) {
 }
 
 module.exports = {
-  walk, consolidateSelfContainedParts, unitId, dirSignature, buildUnit, compareBooks,
+  walk, consolidateSelfContainedParts, unitId, findReidentified, dirSignature, buildUnit, compareBooks,
   scanLibrary, ScanCancelledError, fillBookDetails, ensureDetail, AUDIO_EXTENSIONS, hashId, generateCoverThumb,
 };
